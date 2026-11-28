@@ -30,6 +30,7 @@ local state = {
     profession = nil, -- nil = all
     zones = nil,      -- nil = all; else set of zone names ("Unknown" = turn-in not learned yet)
     ownedOnly = false,
+    bothOnAH = false, -- only writs whose writ and item were both on the AH in the last scan
     text = "",
     offset = 0,
 }
@@ -126,6 +127,10 @@ local function Matches(entry)
         local writs, items = OwnedCounts(entry)
         if writs == 0 and items == 0 then return false end
     end
+    if state.bothOnAH then
+        local writOn, itemOn = ns.OnAHParts(entry)
+        if not (writOn and itemOn) then return false end
+    end
     if state.text ~= "" and not entry.item:lower():find(state.text, 1, true) then return false end
     return true
 end
@@ -182,9 +187,18 @@ local function AgeText(age)
     return (" |cff808080%dd|r"):format(age)
 end
 
-local function PriceText(price, age)
+local NOT_ON_AH = "|cffff5050"
+
+local function PlainText(text)
+    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+local function PriceText(price, age, onAH)
     local text = ns.FormatMoney(price)
-    if price and age and age >= 1 then
+    if onAH == false then
+        -- Not on the AH in the last scan: red (an old price, or "--").
+        text = NOT_ON_AH .. PlainText(text) .. "|r"
+    elseif price and age and age >= 1 then
         -- Prices not from today's scan are greyed out (writ prices swing daily).
         text = "|cff9a9a9a" .. text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r"
     end
@@ -225,10 +239,14 @@ local function DrawRow(row, entry)
     end
 
     local writPrice, itemPrice, total, writAge, itemAge = ns.Prices(entry)
-    row.cells.writ:SetText(PriceText(writPrice, writAge) .. AgeText(writAge))
-    row.cells.item:SetText(PriceText(itemPrice, itemAge) .. AgeText(itemAge))
+    local writOn, itemOn = ns.OnAH(writPrice, writAge), ns.OnAH(itemPrice, itemAge)
+    row.cells.writ:SetText(PriceText(writPrice, writAge, writOn) .. AgeText(writAge))
+    row.cells.item:SetText(PriceText(itemPrice, itemAge, itemOn) .. AgeText(itemAge))
     -- The total is only as fresh as its older part.
-    row.cells.total:SetText(PriceText(total, total and math.max(writAge or 0, itemAge or 0) or nil))
+    row.cells.total:SetText(PriceText(total, total and math.max(writAge or 0, itemAge or 0) or nil,
+        writOn and itemOn))
+    -- Writ or item missing from the AH in the last scan: the line is tinted red.
+    row.notOnAH:SetShown(not (writOn and itemOn))
 
     local canBuy = ns.ahOpen and not ns.AuctionatorScanning()
     for _, button in ipairs(row.buy) do button:SetEnabled(canBuy) end
@@ -278,10 +296,10 @@ local function DrawRows()
     scrollBar:SetValue(state.offset)
     scrollBar:SetShown(maxOffset > 0)
 
-    local priced = 0
+    local onAH = 0
     for _, entry in ipairs(list) do
-        local _, _, total = ns.Prices(entry)
-        if total then priced = priced + 1 end
+        local writOn, itemOn = ns.OnAHParts(entry)
+        if writOn and itemOn then onAH = onAH + 1 end
     end
     local where = ""
     if not ns.ahOpen then
@@ -289,7 +307,7 @@ local function DrawRows()
     elseif ns.AuctionatorScanning() then
         where = "  |cffffd100Buy is paused until Auctionator's scan finishes.|r"
     end
-    statusText:SetText(("%d writs shown, %d with full prices.%s%s"):format(#list, priced, ResetText(), where))
+    statusText:SetText(("%d writs shown, %d with writ and item both on the AH.%s%s"):format(#list, onAH, ResetText(), where))
     scanButton:SetEnabled(ns.ahOpen and not ns.AuctionatorScanning())
     lastScanText:SetText(LastScanText())
     listButton:SetText(("Shopping list (%d)"):format(#ns.ListEntries()))
@@ -380,6 +398,12 @@ local function ShowRowTooltip(row)
     GameTooltip:AddDoubleLine("Writ", ns.FormatMoney(writPrice) .. AgeLine(writAge), 1, 1, 1, 1, 1, 1)
     GameTooltip:AddDoubleLine("Item" .. (known and count > 1 and (" x" .. count) or ""),
         ns.FormatMoney(itemPrice) .. AgeLine(itemAge), 1, 1, 1, 1, 1, 1)
+    local writOn, itemOn = ns.OnAH(writPrice, writAge), ns.OnAH(itemPrice, itemAge)
+    if not (writOn and itemOn) then
+        local missing = (not writOn and not itemOn) and "Neither the writ nor the item was"
+            or (not writOn and "The writ was" or "The item was")
+        GameTooltip:AddLine(missing .. " on the Auction House in the last scan.", 1, 0.31, 0.31, true)
+    end
     if not ns.ItemID(ns.WritName(entry)) or not ns.ItemID(entry.item) then
         GameTooltip:AddLine("Missing prices fill in after the item has been seen once (Scan, or in your bags).", 0.6, 0.6, 0.6, true)
     end
@@ -416,6 +440,11 @@ local function CreateRow(parent, index)
         stripe:SetAllPoints()
         stripe:SetColorTexture(1, 1, 1, 0.04)
     end
+    local notOnAH = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    notOnAH:SetAllPoints()
+    notOnAH:SetColorTexture(1, 0, 0, 0.10)
+    notOnAH:Hide()
+    row.notOnAH = notOnAH
     local highlight = row:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints()
     highlight:SetColorTexture(1, 0.82, 0, 0.12)
@@ -799,6 +828,22 @@ local function CreateWindow()
     end)
     search:SetScript("OnEscapePressed", search.ClearFocus)
     search:SetScript("OnEnterPressed", search.ClearFocus)
+
+    local bothOnAH = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    bothOnAH:SetSize(22, 22)
+    -- Top row, after the tier boxes: the row below is full (Open map sits right of Search).
+    bothOnAH:SetPoint("LEFT", frame, "TOPLEFT", x + 16, -42)
+    local bothOnAHLabel = bothOnAH:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    bothOnAHLabel:SetPoint("LEFT", bothOnAH, "RIGHT", 0, 0)
+    bothOnAHLabel:SetText("Only both on AH")
+    bothOnAH:SetScript("OnClick", function(self)
+        state.bothOnAH = self:GetChecked() and true or false
+        state.offset = 0
+        ns.RefreshWindow()
+    end)
+    SetSimpleTooltip(bothOnAH, "Only both on the AH",
+        "Shows only writs where both the writ and the item it asks for were on the Auction House "
+        .. "in the last scan. Lines where one is missing are tinted red, and the missing price is red.")
 
     scanButton = CreateButton(frame, "Full Scan", 80, function()
         ns.Scan()

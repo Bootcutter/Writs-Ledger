@@ -491,6 +491,35 @@ function ns.LastScan()
     return db.lastScans[PriceDatabaseKey()]
 end
 
+-- Auctionator's day number for a time: its price ages count these days
+-- (Auctionator's Database:GetPriceAge, days since SCAN_DAY_0).
+local function AuctionatorDay(when)
+    local day0 = Auctionator and Auctionator.Constants and Auctionator.Constants.SCAN_DAY_0
+    if type(day0) ~= "number" then day0 = time({ year = 2020, month = 1, day = 1, hour = 0 }) end
+    return math.floor((when - day0) / 86400)
+end
+
+-- Price age, in Auctionator days, of the last full scan: 0 when it ran today.
+-- Without a recorded scan, today's prices count.
+function ns.ScanAge()
+    local last = ns.LastScan()
+    if not last then return 0 end
+    return math.max(0, AuctionatorDay(time()) - AuctionatorDay(last))
+end
+
+-- Was it on the Auction House in the last scan? Auctionator only records
+-- items it sees, so a price seen on the scan's day or later means yes. (An
+-- item that sold out between two scans on the same day still counts.)
+function ns.OnAH(price, age)
+    return price ~= nil and (age or 0) <= ns.ScanAge()
+end
+
+-- Writ on the AH, requested item on the AH (both booleans).
+function ns.OnAHParts(entry)
+    local writPrice, itemPrice, _, writAge, itemAge = ns.Prices(entry)
+    return ns.OnAH(writPrice, writAge), ns.OnAH(itemPrice, itemAge)
+end
+
 -- True while Auctionator's own scan is running. An AH search started then
 -- (by the Buy buttons, or anyone) replaces the scan's results, and the scan
 -- ends with "Finished processing 0 items".
@@ -533,6 +562,41 @@ function ns.Buy(names)
     end
     local ok, err = pcall(api.MultiSearchExact, CALLER, names)
     if not ok then Report("search failed: " .. tostring(err)) end
+end
+
+ns.AUCTIONATOR_LIST = "Writs Ledger"
+
+-- Saves the whole shopping list as an Auctionator shopping list ("Writs
+-- Ledger", replaced each time) to keep as a favourite: one exact search per
+-- item, with the quantity the writs need. `items` = { { name, quantity }, ... }.
+-- At the Auction House, Auctionator starts searching the list right away.
+function ns.ExportToAuctionator(items)
+    local api = API()
+    if not api or not api.CreateShoppingList or not api.ConvertToSearchString then
+        Report("this Auctionator version cannot take shopping lists from addons.")
+        return
+    end
+    if #items == 0 then
+        Report("the shopping list is empty.")
+        return
+    end
+    if ns.ahOpen and ns.AuctionatorScanning() then
+        Report("Auctionator is still scanning. Save the list when it says \"Finished processing\"; it would search right away and cut the scan short.")
+        return
+    end
+    local searchStrings = {}
+    for _, item in ipairs(items) do
+        local ok, text = pcall(api.ConvertToSearchString, CALLER,
+            { searchString = item.name, isExact = true, quantity = item.quantity })
+        searchStrings[#searchStrings + 1] = ok and type(text) == "string" and text or item.name
+    end
+    local ok, err = pcall(api.CreateShoppingList, CALLER, ns.AUCTIONATOR_LIST, searchStrings)
+    if not ok then
+        Report("saving to Auctionator failed: " .. tostring(err))
+        return
+    end
+    Report(("saved %d item%s to Auctionator's shopping list \"%s\"."):format(
+        #searchStrings, #searchStrings == 1 and "" or "s", ns.AUCTIONATOR_LIST))
 end
 
 -- Starts Auctionator's own Full Scan (one bulk request for the whole Auction

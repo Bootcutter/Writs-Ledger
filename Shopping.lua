@@ -12,8 +12,9 @@ local WIDTH = 300
 local LINE_HEIGHT = 16
 local MAX_LINES = 24
 local TOP = -30
+local BUY_NEXT_HEIGHT = 74 -- the price box (3 lines) and "Buy next" above the bottom buttons
 
-local panel, lines, emptyText, moreText, searchButton, clearButton
+local panel, lines, emptyText, moreText, searchButton, clearButton, exportButton
 local dismissed = false -- closed by hand: stays closed until opened again
 
 -- Lines: { name, need, have, mail, entry, isWrit }, grouped per writ (the
@@ -49,6 +50,16 @@ local function Missing()
         if line.have < line.need then names[#names + 1] = line.name end
     end
     return names
+end
+
+-- Every line, bought or not, with how many the writs need:
+-- { { name, quantity }, ... }. For a reusable list in Auctionator.
+local function AllCounts()
+    local result = {}
+    for _, line in ipairs(ns.ShoppingLines()) do
+        result[#result + 1] = { name = line.name, quantity = line.need }
+    end
+    return result
 end
 
 -- Placement --------------------------------------------------------------------
@@ -167,9 +178,12 @@ local function Draw()
     searchButton:SetText(missing > 0 and ("Search all (%d)"):format(missing) or "Search all")
     searchButton:SetEnabled(ns.ahOpen and missing > 0 and not ns.AuctionatorScanning())
     clearButton:SetEnabled(#all > 0)
+    -- At the AH, Auctionator searches a new list at once: not while it scans.
+    exportButton:SetEnabled(#all > 0 and not (ns.ahOpen and ns.AuctionatorScanning()))
+    ns.UpdateBuyNext()
 
     local rowsHeight = math.max(1, shown + (#all > MAX_LINES and 1 or 0)) * LINE_HEIGHT
-    panel:SetHeight(-TOP + rowsHeight + 40)
+    panel:SetHeight(-TOP + rowsHeight + 40 + BUY_NEXT_HEIGHT)
 end
 
 -- Construction -------------------------------------------------------------------
@@ -211,7 +225,7 @@ local function CreatePanel()
     moreText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     moreText:SetPoint("TOPLEFT", 28, TOP - MAX_LINES * LINE_HEIGHT - 2)
 
-    searchButton = ns.CreateButton(panel, "Search all", 120, function()
+    searchButton = ns.CreateButton(panel, "Search all", 110, function()
         local names = Missing()
         if #names > 0 then ns.Buy(names) end
     end)
@@ -221,9 +235,23 @@ local function CreatePanel()
         "One exact search in Auctionator's Shopping tab for every line still missing. "
         .. "Click each listing there to buy it; the lines tick off as you buy.")
 
-    clearButton = ns.CreateButton(panel, "Clear", 70, function() ns.ClearList() end)
+    clearButton = ns.CreateButton(panel, "Clear", 60, function() ns.ClearList() end)
     clearButton:SetPoint("BOTTOMRIGHT", -10, 10)
     ns.SetSimpleTooltip(clearButton, "Clear", "Empties the list.")
+
+    exportButton = ns.CreateButton(panel, "To Auctionator", 96, function()
+        ns.ExportToAuctionator(AllCounts())
+    end)
+    exportButton:SetPoint("LEFT", searchButton, "RIGHT", 4, 0)
+    exportButton:SetMotionScriptsWhileDisabled(true)
+    ns.SetSimpleTooltip(exportButton, "Save to Auctionator",
+        "Saves every line (bought or not), with how many the writs need, as Auctionator's shopping list \""
+        .. ns.AUCTIONATOR_LIST .. "\" (replacing the last one). Use it from Auctionator's Shopping tab, "
+        .. "on any character. At the Auction House, Auctionator searches it right away.")
+
+    -- Full width, above the other buttons: its label names the item and price.
+    local buyNext = ns.CreateBuyNextButton(panel, WIDTH - 20)
+    buyNext:SetPoint("BOTTOMLEFT", searchButton, "TOPLEFT", 0, 6)
 end
 
 -- Shows the panel when it has something to show: at the Auction House, or
@@ -276,6 +304,8 @@ for _, event in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
     pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function()
+    -- Buy next starts over at every visit (drops a half-done step).
+    ns.ResetBuyNext()
     -- A frame later: after Learn.lua has set ns.ahOpen and the AH window is laid out.
     C_Timer.After(0, function() ns.RefreshShoppingList() end)
 end)

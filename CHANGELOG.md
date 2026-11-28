@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Turn-in points for 19 more writs (130 of 150 now), from AllTheThings: Greater Fire Protection Potion, Limited Invulnerability Potion, Major Rejuvenation Potion, Golden Scale Gauntlets, Wicked Mithril Blade, Orcish War Leggings, Radiant Belt, Fire Goggles, Mechanical Dragonling, Green Lens, Sniper Scope, Truesilver Transformer, Turtle Scale Breastplate, Runic Leather Bracers, Wicked Leather Bracers, Cindercloth Robe, Felcloth Boots, Soul Pouch and Wizardweave Turban. As before, accepting a writ confirms its point from your quest log.
+- Lines where the writ or the requested item was not on the Auction House in the last scan are tinted red, with the missing price in red; the row tooltip says which one is missing. A new "Only both on AH" box hides those lines. The bottom line now counts writs with both on the AH.
+- Shopping list: a **To Auctionator** button saves the whole list (bought or not), with the quantities the writs need, as Auctionator's shopping list "Writs Ledger" (replaced each time). At the Auction House Auctionator searches it right away; not available while Auctionator scans.
+- Shopping list: a **Buy next** button you click over and over. Each click does one step and the label says which: Find (search the next missing item), Buy (cheapest listing; for gear and writs this buys it), Confirm (stackable items: pays the exact price the server quoted). It warns in red when a price is over 1.5x the usual one, skips items that are not on the AH, and right-click skips an item. A box above it shows the item, its price and the usual price; a new price must be on screen for a second before Buy or Confirm takes a click, so a double-click never buys. Purchases tick off on the list as before.
+
 ## 0.3.2
 
 - Fixed: writs (and other single items) bought on the Auction House did not tick off on the shopping list; only stackable items like bars and cloth did. Single-item buys are now counted when the Auction House confirms them.
