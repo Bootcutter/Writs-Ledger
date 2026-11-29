@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- The table is tidier: the prices are now the buy buttons, in a **Buy:** area at the right of the table behind a separator line. Each price sits in a small flat box with rounded corners (lighter at the Auction House, dim elsewhere); it turns gold, with a gold edge, when you hover it at the Auction House; click it to search for the writ, the item, or both under **Writ + item**. The separate Buy / Buy / Both buttons are gone, which leaves more room for names and turn-ins.
+- The Count column is gone: how many items a writ asks for now follows the item name ("Mithril Bar x5"). The Have column is now a **Have:** area of three small columns next to the buy area: **Writ** (a check when it is in your bags), **Items** (`2/5`, green when you have enough) and **Done** (a check when done today). Empty means no. Each one sorts what you have to the top.
+- Your bank counts: every time you open your bank, Writs Ledger saves which writs and requested items are in it (per character), and the table reads that list everywhere else. A blue **B** under Writ means the writ is in the bank; under Items it means some of them are. The row tooltip says how many are in bags and in bank. The shopping list counts banked items as had ("2 bank"), so Search all and Buy next do not buy them again, and "Only what I have" includes the bank. Hover the column headers for what they show.
+- Every other row has a light grey band, so a row is easier to follow across the table.
+- Known turn-ins have a small map icon in front, so it's clear they are clickable (map and waypoint).
+- Shopping list: the tooltips of Buy next, Search all, To Auctionator and Clear open below the button, so they no longer cover the list. Buy next's tooltip is shorter.
+
 ## 0.4.0
 
 - Turn-in points for 19 more writs (130 of 150 now), from AllTheThings: Greater Fire Protection Potion, Limited Invulnerability Potion, Major Rejuvenation Potion, Golden Scale Gauntlets, Wicked Mithril Blade, Orcish War Leggings, Radiant Belt, Fire Goggles, Mechanical Dragonling, Green Lens, Sniper Scope, Truesilver Transformer, Turtle Scale Breastplate, Runic Leather Bracers, Wicked Leather Bracers, Cindercloth Robe, Felcloth Boots, Soul Pouch and Wizardweave Turban. As before, accepting a writ confirms its point from your quest log.

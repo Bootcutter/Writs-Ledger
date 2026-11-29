@@ -390,6 +390,23 @@ function ns.ClearList()
     if ns.ShoppingListChanged then ns.ShoppingListChanged(false) end
 end
 
+-- Bank (per character): db.bank[character] = { [name] = count }. Addons can
+-- only read the bank while it is open, so Learn.lua saves its contents on
+-- every bank visit and everything else reads this saved list (as
+-- Auctionator's prices are read from its saved data).
+function ns.BankCount(name)
+    local bank = CharacterTable("bank")
+    local count = bank and bank[name]
+    return type(count) == "number" and count or 0
+end
+
+function ns.SetBankContents(counts)
+    local bank = CharacterTable("bank")
+    if not bank then return end
+    for name in pairs(bank) do bank[name] = nil end
+    for name, count in pairs(counts) do bank[name] = count end
+end
+
 -- How many of `name` were bought and are still in the mail.
 function ns.OnWay(name)
     local onWay = CharacterTable("onWay")

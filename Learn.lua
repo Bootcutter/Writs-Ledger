@@ -210,6 +210,64 @@ local function RecordPurchase(name, count, via)
     changed = true
 end
 
+-- Bank ---------------------------------------------------------------------------
+-- Readable only while the bank is open: every visit saves its writs and
+-- requested items (ns.SetBankContents); the table reads that saved list.
+
+local bankOpen = false
+
+-- Container IDs of the bank: every Enum.BagIndex entry named "...Bank..."
+-- (bank, bank bags or tabs, reagent bank), or the classic numbering.
+local function BankContainers()
+    local ids, seen = {}, {}
+    local function Add(id)
+        if type(id) == "number" and not seen[id] then
+            seen[id] = true
+            ids[#ids + 1] = id
+        end
+    end
+    if Enum and type(Enum.BagIndex) == "table" then
+        for key, id in pairs(Enum.BagIndex) do
+            if type(key) == "string" and key:lower():find("bank", 1, true) then Add(id) end
+        end
+    end
+    if #ids == 0 then
+        Add(BANK_CONTAINER or -1)
+        local first = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1
+        for bag = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do Add(bag) end
+        if REAGENTBANK_CONTAINER then Add(REAGENTBANK_CONTAINER) end
+    end
+    return ids
+end
+
+local function ScanBank()
+    if not bankOpen or not C_Container or not C_Container.GetContainerNumSlots then return end
+    local counts, totalSlots = {}, 0
+    for _, bag in ipairs(BankContainers()) do
+        local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
+        slots = ok and type(Plain(slots)) == "number" and slots or 0
+        totalSlots = totalSlots + slots
+        for slot = 1, slots do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info then
+                local link = info.hyperlink
+                local name = NameFromLink(link)
+                local id = Plain(info.itemID) or IDFromLink(link)
+                if name and id then Consider(name, id) end
+                if Tracked(name) then
+                    local count = Plain(info.stackCount)
+                    counts[name] = (counts[name] or 0) + (type(count) == "number" and count or 1)
+                end
+            end
+        end
+    end
+    -- No slots at all: the bank is not loaded (yet). Keep the saved list
+    -- rather than wipe it.
+    if totalSlots == 0 then return end
+    ns.SetBankContents(counts)
+    changed = true
+end
+
 local function Listening()
     return ns.ahOpen or (ahClosedAt ~= nil and GetTime() - ahClosedAt < CHAT_GRACE)
 end
@@ -524,6 +582,10 @@ TryRegister("COMMODITY_PURCHASE_SUCCEEDED")
 TryRegister("COMMODITY_PURCHASE_FAILED")
 TryRegister("AUCTION_HOUSE_PURCHASE_COMPLETED")
 TryRegister("PLAYER_MONEY")
+TryRegister("BANKFRAME_OPENED")
+TryRegister("BANKFRAME_CLOSED")
+TryRegister("PLAYERBANKSLOTS_CHANGED")
+TryRegister("PLAYERREAGENTBANKSLOTS_CHANGED")
 
 -- A writ was turned in: mark it done for today on this character.
 local function OnQuestTurnedIn(questID)
@@ -560,6 +622,19 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         end)
     elseif event == "BAG_UPDATE_DELAYED" then
         ScanBags()
+        ScanBank() -- bank bags and tabs (only while the bank is open)
+    elseif event == "BANKFRAME_OPENED" then
+        bankOpen = true
+        -- A moment later: the bank's slots fill in after the frame opens.
+        C_Timer.After(0.5, function()
+            ScanBank()
+            Flush()
+        end)
+    elseif event == "BANKFRAME_CLOSED" then
+        -- No last read: while closing, the bank can already read as empty.
+        bankOpen = false
+    elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERREAGENTBANKSLOTS_CHANGED" then
+        ScanBank()
     elseif event == "AUCTION_HOUSE_SHOW" then
         ns.ahOpen = true
         ahClosedAt = nil

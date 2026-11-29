@@ -392,11 +392,10 @@ function ns.CreateBuyNextButton(parent, width)
         text:SetWidth(width - 16)
         text:SetWordWrap(false)
     end
+    -- Below the button: above it, the tooltip would cover the shopping list.
     ns.SetSimpleTooltip(button, "Buy next",
-        "Click it over and over: it finds the next missing item, then buys the cheapest listing "
-        .. "(stackable items ask for the exact price first, then you confirm). The button always says "
-        .. "what the next click does; the box above it names the item and its price. Red means it "
-        .. "costs more than 1.5x the usual price. Right-click skips an item.")
+        "Click again and again: Find, then Buy (stackable items: Buy, then Confirm). "
+        .. "Red: over 1.5x the usual price. Right-click: skip.", "ANCHOR_BOTTOM")
 
     info = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     info:SetPoint("BOTTOMLEFT", button, "TOPLEFT", 2, 4)

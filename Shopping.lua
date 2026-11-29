@@ -39,7 +39,9 @@ function ns.ShoppingLines()
         line.mail = ns.OnWay(line.name)
         -- An accepted writ stays in the bags, so it already counts; noted in the tooltip.
         line.accepted = line.isWrit and ns.activeWrits[line.entry.item] == true
-        line.have = (ns.owned[line.name] or 0) + line.mail
+        -- Bags, mail and bank (as of your last bank visit) all count as had.
+        line.bank = ns.BankCount(line.name)
+        line.have = (ns.owned[line.name] or 0) + line.mail + line.bank
     end
     return result
 end
@@ -90,6 +92,9 @@ local function LineTooltip(button)
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:SetText(line.name, 1, 1, 1)
     GameTooltip:AddLine(("Needed: %d. In your bags: %d."):format(line.need, ns.owned[line.name] or 0), 0.8, 0.8, 0.8)
+    if line.bank > 0 then
+        GameTooltip:AddLine(("In your bank: %d (as of your last visit)."):format(line.bank), 0.4, 0.8, 1)
+    end
     if line.accepted then
         GameTooltip:AddLine("Accepted: this writ is in your quest log.", 0.4, 1, 0.4)
     end
@@ -161,8 +166,9 @@ local function Draw()
             end
             local have = math.min(line.have, line.need)
             local mail = line.mail > 0 and (" |cff66ccff(%d mail)|r"):format(line.mail) or ""
+            local bank = line.bank > 0 and (" |cff66ccff(%d bank)|r"):format(line.bank) or ""
             local colour = done and "|cff20ff20" or "|cffffffff"
-            button.count:SetText(("%s%s%d/%d|r"):format(mail, colour, have, line.need))
+            button.count:SetText(("%s%s %s%d/%d|r"):format(mail, bank, colour, have, line.need))
             button:Show()
         elseif button then
             button.line = nil
@@ -233,11 +239,11 @@ local function CreatePanel()
     searchButton:SetMotionScriptsWhileDisabled(true)
     ns.SetSimpleTooltip(searchButton, "Search all",
         "One exact search in Auctionator's Shopping tab for every line still missing. "
-        .. "Click each listing there to buy it; the lines tick off as you buy.")
+        .. "Click each listing there to buy it; the lines tick off as you buy.", "ANCHOR_BOTTOM")
 
     clearButton = ns.CreateButton(panel, "Clear", 60, function() ns.ClearList() end)
     clearButton:SetPoint("BOTTOMRIGHT", -10, 10)
-    ns.SetSimpleTooltip(clearButton, "Clear", "Empties the list.")
+    ns.SetSimpleTooltip(clearButton, "Clear", "Empties the list.", "ANCHOR_BOTTOM")
 
     exportButton = ns.CreateButton(panel, "To Auctionator", 96, function()
         ns.ExportToAuctionator(AllCounts())
@@ -247,7 +253,7 @@ local function CreatePanel()
     ns.SetSimpleTooltip(exportButton, "Save to Auctionator",
         "Saves every line (bought or not), with how many the writs need, as Auctionator's shopping list \""
         .. ns.AUCTIONATOR_LIST .. "\" (replacing the last one). Use it from Auctionator's Shopping tab, "
-        .. "on any character. At the Auction House, Auctionator searches it right away.")
+        .. "on any character. At the Auction House, Auctionator searches it right away.", "ANCHOR_BOTTOM")
 
     -- Full width, above the other buttons: its label names the item and price.
     local buyNext = ns.CreateBuyNextButton(panel, WIDTH - 20)

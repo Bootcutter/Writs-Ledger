@@ -1,27 +1,45 @@
 local addonName, ns = ...
 
 -- The writ table window. One row per writ:
---   [list] Writ (tier colour) | Profession | Count | Have | Turn-in | Writ price [Buy] | Item price [Buy] | Total [Both]
--- Prices come from Auctionator's saved prices, so the window works anywhere;
--- Buy and Scan need the Auction House open.
+--   [list] Writ (tier colour) xN | Profession | Turn-in
+--     | Have: Writ | Items | Done | Buy: Writ | Item | Writ + item
+-- The three prices are buttons: at the Auction House a click searches
+-- Auctionator's Shopping tab for that part. Prices come from Auctionator's
+-- saved prices, so the window works anywhere; buying and Scan need the AH.
 
 local ROW_HEIGHT = 20
 local VISIBLE_ROWS = 20
-local WIDTH = 1024 -- room for the scroll bar right of the Both buttons
+local WIDTH = 1024 -- room for the scroll bar right of the last price
 local HEADER_Y = -88
 
--- Column layout: key, title, x, width, justify, sort key.
+-- Column layout: key, title, x, width, justify, sort key, header tooltip.
 local COLUMNS = {
-    { key = "name",   title = "Writ (requested item)", x = 30,  width = 212, justify = "LEFT",  sort = "name" },
-    { key = "prof",   title = "Profession",             x = 246, width = 100, justify = "LEFT",  sort = "profession" },
-    { key = "count",  title = "Count",                  x = 348, width = 40,  justify = "CENTER" },
-    { key = "have",   title = "Have",                   x = 390, width = 56,  justify = "CENTER", sort = "have" },
-    { key = "turnIn", title = "Turn-in",                x = 450, width = 190, justify = "LEFT",  sort = "turnIn" },
-    { key = "writ",   title = "Writ",                   x = 644, width = 72,  justify = "RIGHT", sort = "writ" },
-    { key = "item",   title = "Item",                   x = 760, width = 72,  justify = "RIGHT", sort = "item" },
-    { key = "total",  title = "Total",                  x = 876, width = 66,  justify = "RIGHT", sort = "total" },
+    { key = "name",   title = "Writ (requested item)", x = 30,  width = 228, justify = "LEFT",  sort = "name" },
+    { key = "prof",   title = "Profession",             x = 262, width = 96,  justify = "LEFT",  sort = "profession" },
+    { key = "turnIn", title = "Turn-in",                x = 362, width = 184, justify = "LEFT",  sort = "turnIn" },
+    -- The have area, right of a separator: what you already have.
+    { key = "haveWrit", title = "Writ",                 x = 592, width = 30,  justify = "CENTER", sort = "haveWrit",
+      tip = "A check: the writ is in your bags. |cff66ccffB|r: it is in your bank." },
+    { key = "have",   title = "Items",                  x = 626, width = 34,  justify = "CENTER", sort = "have",
+      tip = "Requested items in your bags and bank: |cffffffff2/5|r is 2 of the 5 the writ asks for, "
+          .. "|cff20ff205/5|r is enough. |cff66ccffB|r: some are in your bank. Empty: none. The bank is read "
+          .. "whenever you open it, so it shows what it held at your last visit." },
+    { key = "done",   title = "Done",                   x = 664, width = 30,  justify = "CENTER", sort = "done",
+      tip = "A check: this character has turned in this writ today. It can be done again after the daily reset." },
+    -- The buy area, right of a separator: each price is a button.
+    { key = "writ",   title = "Writ",                   x = 744, width = 76,  justify = "CENTER", sort = "writ", price = true,
+      tip = "Cheapest writ on the AH. At the Auction House, click a price to search for it in Auctionator." },
+    { key = "item",   title = "Item",                   x = 828, width = 76,  justify = "CENTER", sort = "item", price = true,
+      tip = "The requested items, all of them (count x cheapest). Click to search for the item." },
+    { key = "total",  title = "Writ + item",            x = 912, width = 76,  justify = "CENTER", sort = "total", price = true,
+      tip = "Writ and items together. Click to search for both at once." },
 }
-local BUY_WRIT_X, BUY_ITEM_X, BUY_BOTH_X = 718, 834, 944
+-- Separator lines with a group label right of them: "Have:" and "Buy:".
+local GROUPS = { { x = 552, label = "Have:" }, { x = 698, label = "Buy:" } }
+local CHECK_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
+local BANK_MARK = "|cff66ccffB|r" -- in the bank (at your last bank visit)
+-- A small map (edges cropped), in front of each known turn-in.
+local MAP_ICON = "|TInterface\\Icons\\INV_Misc_Map_01:14:14:0:0:64:64:5:59:5:59|t"
 
 local state = {
     sort = "tier",
@@ -108,8 +126,12 @@ local function ZoneGroups()
     return groups
 end
 
+-- Writs and requested items you have, bags and bank together; then the
+-- bank's share of each (saved at your last bank visit).
 local function OwnedCounts(entry)
-    return ns.owned[ns.WritName(entry)] or 0, ns.owned[entry.item] or 0
+    local writName = ns.WritName(entry)
+    local writBank, itemBank = ns.BankCount(writName), ns.BankCount(entry.item)
+    return (ns.owned[writName] or 0) + writBank, (ns.owned[entry.item] or 0) + itemBank, writBank, itemBank
 end
 
 local function Matches(entry)
@@ -139,10 +161,17 @@ local function SortValue(entry, key)
     if key == "name" then return entry.item:lower() end
     if key == "profession" then return (ns.Profession(entry) or "~"):lower() end
     if key == "tier" then return ns.TIER_ORDER[ns.Tier(entry) or ""] or 99 end
-    if key == "have" then
-        local writs, items = OwnedCounts(entry)
-        return -(writs * 1000 + items)
+    -- Have columns: most first (a plain click puts what you have on top).
+    if key == "haveWrit" then
+        local writs = OwnedCounts(entry)
+        return -writs
     end
+    if key == "have" then
+        local _, items = OwnedCounts(entry)
+        local count = ns.Count(entry) or 1
+        return -math.min(1, items / count) -- share of what the writ needs
+    end
+    if key == "done" then return ns.DoneToday(entry) and 0 or 1 end
     if key == "turnIn" then
         local turnIn = ns.TurnIn(entry)
         return turnIn and ns.ZoneName(turnIn):lower() or "~"
@@ -214,26 +243,38 @@ local function DrawRow(row, entry)
     local tier = ns.Tier(entry)
     local r, g, b = unpack(ns.TierColor(tier))
     local done = ns.DoneToday(entry)
-    local dim = done and 0.5 or 1 -- done today: name dimmed, check in Have
-    row.cells.name:SetText(entry.item)
+    local dim = done and 0.5 or 1 -- done today: name dimmed, check under Done
+    -- How many the writ asks for goes with the item: "Mithril Bar x5".
+    local count, known = ns.Count(entry)
+    count = count or 1
+    local need = ""
+    if not known then need = " |cff808080x?|r"
+    elseif count > 1 then need = " |cff9a9a9ax" .. count .. "|r" end
+    row.cells.name:SetText(entry.item .. need)
     row.cells.name:SetTextColor(r * dim, g * dim, b * dim)
     row.cells.prof:SetText(ns.Profession(entry) or "|cff808080?|r")
 
-    local count, known = ns.Count(entry)
-    row.cells.count:SetText(known and ("x" .. count) or "|cff808080x1?|r")
-
-    local writs, items = OwnedCounts(entry)
-    local have = {}
-    if done then have[#have + 1] = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t" end
-    if writs > 0 then have[#have + 1] = "|cffffd100W|r" end
-    if items > 0 then have[#have + 1] = "|cff20ff20" .. items .. "|r" end
-    row.cells.have:SetText(#have > 0 and table.concat(have, " ") or "")
+    -- Have: writ (check), items ("2/5", green when enough), done today (check).
+    -- Empty cells mean no.
+    -- A blue B: (some of) it is in the bank, as of your last bank visit.
+    local writs, items, writBank, itemBank = OwnedCounts(entry)
+    if writs > writBank then
+        row.cells.haveWrit:SetText(CHECK_ICON)
+    else
+        row.cells.haveWrit:SetText(writBank > 0 and BANK_MARK or "")
+    end
+    row.cells.have:SetText(items > 0
+        and ((items >= count and "|cff20ff20" or "|cffffffff") .. items .. "/" .. count .. "|r"
+            .. (itemBank > 0 and BANK_MARK or "")) or "")
+    row.cells.done:SetText(done and CHECK_ICON or "")
 
     local turnIn, source = ns.TurnIn(entry)
     if turnIn then
         -- Confirmed in your own quest log: white; from the baseline data: pale.
         local colour = source == "confirmed" and "|cffffffff" or "|cffd8d0b0"
-        row.cells.turnIn:SetText(("%s%s|r |cffb0b0b0%.0f, %.0f|r"):format(colour, ns.ZoneName(turnIn), turnIn.x * 100, turnIn.y * 100))
+        -- The map icon shows the turn-in is a button (map + waypoint).
+        row.cells.turnIn:SetText(("%s %s%s|r |cffb0b0b0%.0f, %.0f|r"):format(MAP_ICON, colour, ns.ZoneName(turnIn),
+            turnIn.x * 100, turnIn.y * 100))
     else
         row.cells.turnIn:SetText("|cff808080accept once to learn|r")
     end
@@ -248,8 +289,12 @@ local function DrawRow(row, entry)
     -- Writ or item missing from the AH in the last scan: the line is tinted red.
     row.notOnAH:SetShown(not (writOn and itemOn))
 
+    -- The prices are buttons: a lighter box at the AH, a dim one elsewhere.
     local canBuy = ns.ahOpen and not ns.AuctionatorScanning()
-    for _, button in ipairs(row.buy) do button:SetEnabled(canBuy) end
+    for _, button in ipairs(row.buy) do
+        button:SetEnabled(canBuy)
+        button.Paint()
+    end
     row.listCheck:SetChecked(ns.InList(entry.item))
     row:Show()
 end
@@ -353,7 +398,8 @@ end
 
 -- Row tooltip ----------------------------------------------------------------------
 
-local function ShowRowTooltip(row)
+-- `click`: on a price button, what a click there searches for.
+local function ShowRowTooltip(row, click)
     local entry = row.entry
     if not entry or not GameTooltip then return end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
@@ -366,6 +412,21 @@ local function ShowRowTooltip(row)
     local count, known = ns.Count(entry)
     GameTooltip:AddLine(known and ("Requests %d %s"):format(count, entry.item)
         or ("Requests %s (count not seen yet; right-click the writ to learn it)"):format(entry.item), 1, 1, 1, true)
+    -- Where what you have is: bags, and the bank as of your last visit.
+    local writs, items, writBank, itemBank = OwnedCounts(entry)
+    local function Where(total, bank)
+        if total == 0 then return "none" end
+        if bank == 0 then return total .. " in bags" end
+        if bank == total then return total .. " in bank" end
+        return ("%d in bags, %d in bank"):format(total - bank, bank)
+    end
+    if writs > 0 or items > 0 then
+        GameTooltip:AddLine(("You have: writ %s; items %s."):format(Where(writs, writBank), Where(items, itemBank)),
+            0.4, 0.8, 1, true)
+    end
+    if writBank > 0 or itemBank > 0 then
+        GameTooltip:AddLine("Bank as of your last visit.", 0.6, 0.6, 0.6)
+    end
     if ns.DoneToday(entry) then
         local seconds = ns.SecondsUntilReset()
         GameTooltip:AddLine("Already done today." .. (seconds and (" Daily reset in " .. ns.FormatDuration(seconds) .. ".") or ""),
@@ -407,6 +468,16 @@ local function ShowRowTooltip(row)
     if not ns.ItemID(ns.WritName(entry)) or not ns.ItemID(entry.item) then
         GameTooltip:AddLine("Missing prices fill in after the item has been seen once (Scan, or in your bags).", 0.6, 0.6, 0.6, true)
     end
+    if type(click) == "string" then
+        GameTooltip:AddLine(" ")
+        if not ns.ahOpen then
+            GameTooltip:AddLine("Open the Auction House to buy.", 1, 0.5, 0.5, true)
+        elseif ns.AuctionatorScanning() then
+            GameTooltip:AddLine("Buying is paused until Auctionator's scan finishes.", 1, 0.82, 0, true)
+        else
+            GameTooltip:AddLine("Click: search Auctionator's Shopping tab for " .. click .. ".", 0.25, 1, 0.25, true)
+        end
+    end
     GameTooltip:Show()
 end
 
@@ -420,9 +491,11 @@ local function CreateButton(parent, text, width, onClick)
     return button
 end
 
-local function SetSimpleTooltip(widget, title, text)
+-- `anchor`: where the tooltip goes (default above). The shopping list's
+-- buttons use "ANCHOR_BOTTOM" so the tooltip does not cover the list.
+local function SetSimpleTooltip(widget, title, text, anchor)
     widget:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetOwner(self, anchor or "ANCHOR_TOP")
         GameTooltip:SetText(title)
         if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
         GameTooltip:Show()
@@ -438,7 +511,7 @@ local function CreateRow(parent, index)
     if index % 2 == 0 then
         local stripe = row:CreateTexture(nil, "BACKGROUND")
         stripe:SetAllPoints()
-        stripe:SetColorTexture(1, 1, 1, 0.04)
+        stripe:SetColorTexture(0.8, 0.8, 0.85, 0.08) -- every other row: a faint grey band
     end
     local notOnAH = row:CreateTexture(nil, "BACKGROUND", nil, 1)
     notOnAH:SetAllPoints()
@@ -450,9 +523,78 @@ local function CreateRow(parent, index)
     highlight:SetColorTexture(1, 0.82, 0, 0.12)
 
     row.cells = {}
+    row.buy = {}
     for _, column in ipairs(COLUMNS) do
         local owner = row
-        if column.key == "turnIn" then
+        if column.price then
+            -- The price is the buy button: at the AH a click searches
+            -- Auctionator for that part. A flat button, so the price keeps
+            -- its colours (grey = old, red = not on the AH) when disabled.
+            owner = CreateFrame("Button", nil, row)
+            owner:SetSize(column.width, ROW_HEIGHT - 4)
+            owner:SetPoint("LEFT", row, "LEFT", column.x - 8, 0)
+            owner:SetMotionScriptsWhileDisabled(true)
+            -- A flat box with 1 px rounded corners: the fill is two
+            -- overlapping rectangles, each one pixel short at the corners.
+            -- Opaque colours, so the overlap does not show. No border at
+            -- rest; a gold one (also corner-cut) on hover.
+            local function Rect(sub, left, top, right, bottom)
+                local texture = owner:CreateTexture(nil, "BACKGROUND", nil, sub)
+                texture:SetPoint("TOPLEFT", left, -top)
+                texture:SetPoint("BOTTOMRIGHT", -right, bottom)
+                return texture
+            end
+            local fill = { Rect(3, 0, 1, 0, 1), Rect(3, 1, 0, 1, 0) }
+            local border = {
+                Rect(4, 1, 0, 1, ROW_HEIGHT - 5), Rect(4, 1, ROW_HEIGHT - 5, 1, 0), -- top, bottom
+                Rect(4, 0, 1, column.width - 1, 1), Rect(4, column.width - 1, 1, 0, 1), -- left, right
+            }
+            for _, line in ipairs(border) do line:SetColorTexture(1, 0.82, 0, 0.9) end
+            local hovered, pressed = false, false
+            -- rest: a shade lighter than the row; dimmer away from the AH.
+            local function Paint()
+                local enabled = owner:IsEnabled()
+                local r, g, b = 0.11, 0.11, 0.12 -- disabled
+                if enabled and pressed then r, g, b = 0.22, 0.17, 0.02
+                elseif enabled and hovered then r, g, b = 0.32, 0.25, 0.04
+                elseif enabled then r, g, b = 0.19, 0.19, 0.21 end
+                for _, texture in ipairs(fill) do texture:SetColorTexture(r, g, b, 1) end
+                for _, line in ipairs(border) do line:SetShown(enabled and hovered) end
+            end
+            owner.Paint = Paint
+            local function Hover(on)
+                hovered = on
+                if not on then pressed = false end
+                Paint()
+            end
+            owner:SetScript("OnMouseDown", function()
+                pressed = true
+                Paint()
+            end)
+            owner:SetScript("OnMouseUp", function()
+                pressed = false
+                Paint()
+            end)
+            local key = column.key
+            local function Names(entry)
+                if key == "writ" then return { ns.WritName(entry) } end
+                if key == "item" then return { entry.item } end
+                return { ns.WritName(entry), entry.item }
+            end
+            local what = key == "writ" and "the writ" or key == "item" and "the item" or "the writ and the item"
+            owner:SetScript("OnClick", function()
+                if row.entry then ns.Buy(Names(row.entry)) end
+            end)
+            owner:SetScript("OnEnter", function()
+                Hover(true)
+                ShowRowTooltip(row, what)
+            end)
+            owner:SetScript("OnLeave", function()
+                Hover(false)
+                GameTooltip:Hide()
+            end)
+            row.buy[#row.buy + 1] = owner
+        elseif column.key == "turnIn" then
             -- The turn-in is a link: click opens the map with a waypoint there.
             owner = CreateFrame("Button", nil, row)
             owner:SetSize(column.width, ROW_HEIGHT)
@@ -487,12 +629,16 @@ local function CreateRow(parent, index)
             row.turnInButton = owner
         end
         local text = owner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local width = column.width
         if owner == row then
             text:SetPoint("LEFT", row, "LEFT", column.x - 8, 0)
+        elseif column.price then
+            width = column.width - 6 -- inside the box
+            text:SetPoint("CENTER", owner, "CENTER", 0, 0)
         else
             text:SetPoint("LEFT", owner, "LEFT", 0, 0)
         end
-        text:SetWidth(column.width)
+        text:SetWidth(width)
         text:SetJustifyH(column.justify)
         text:SetWordWrap(false)
         row.cells[column.key] = text
@@ -509,23 +655,6 @@ local function CreateRow(parent, index)
         "Adds this writ and its requested item to your shopping list. At the Auction House the list "
         .. "searches for everything at once and ticks items off as you buy them.")
     row.listCheck = listCheck
-
-    row.buy = {}
-    local function BuyButton(x, label, names)
-        local button = CreateButton(row, label, label == "Both" and 46 or 40, function()
-            if row.entry then ns.Buy(names(row.entry)) end
-        end)
-        button:SetHeight(18)
-        button:SetPoint("LEFT", row, "LEFT", x - 8, 0)
-        row.buy[#row.buy + 1] = button
-        return button
-    end
-    SetSimpleTooltip(BuyButton(BUY_WRIT_X, "Buy", function(entry) return { ns.WritName(entry) } end),
-        "Buy the writ", "Searches Auctionator's Shopping tab for this writ. Pick a listing there to buy it.")
-    SetSimpleTooltip(BuyButton(BUY_ITEM_X, "Buy", function(entry) return { entry.item } end),
-        "Buy the requested item", "Searches Auctionator's Shopping tab for the item this writ asks for.")
-    SetSimpleTooltip(BuyButton(BUY_BOTH_X, "Both", function(entry) return { ns.WritName(entry), entry.item } end),
-        "Buy writ and item", "Searches for both, so they are listed together in Auctionator's Shopping tab.")
 
     row:RegisterForClicks("LeftButtonUp")
     row:SetScript("OnClick", function(self)
@@ -886,6 +1015,9 @@ local function CreateWindow()
             highlight:SetAllPoints()
             highlight:SetColorTexture(1, 1, 1, 0.08)
         end
+        if column.tip then
+            SetSimpleTooltip(header, column.title, column.tip .. (column.sort and " Click to sort." or ""))
+        end
     end
     -- Header box: puts every writ shown (after the filters) on the shopping list,
     -- or takes them all off when they are all on it already.
@@ -909,6 +1041,19 @@ local function CreateWindow()
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, HEADER_Y - 16)
     line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -24, HEADER_Y - 16)
+
+    -- The have and buy areas: a separator line down the table, and the
+    -- group's label ("Have:", "Buy:") in the header right of it.
+    for _, group in ipairs(GROUPS) do
+        local separator = frame:CreateTexture(nil, "ARTWORK")
+        separator:SetColorTexture(1, 0.82, 0, 0.35)
+        separator:SetWidth(1)
+        separator:SetPoint("TOPLEFT", frame, "TOPLEFT", group.x, HEADER_Y + 2)
+        separator:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", group.x, HEADER_Y - 18 - VISIBLE_ROWS * ROW_HEIGHT)
+        local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        label:SetPoint("LEFT", frame, "TOPLEFT", group.x + 8, HEADER_Y - 8)
+        label:SetText(group.label)
+    end
 
     -- Rows ------------------------------------------------------------------------
     rows = {}
@@ -961,7 +1106,7 @@ local function CreateWindow()
 
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 12)
-    hint:SetText("Click a turn-in to open the map there; click a row to just pin it. Shift-click links the writ.")
+    hint:SetText("Click a price to buy it (at the AH), a turn-in for the map, a row to pin it. Shift-click links the writ.")
 
     -- Prices change as Auctionator scans; refresh now and then while shown.
     local elapsedSinceRefresh = 0
