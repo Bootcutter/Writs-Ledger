@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writs Ledger: Craftsman's Writs addon for WoW Forever (turn-ins, prices, shopping list)</title>
+<meta name="description" content="Writs Ledger is a free World of Warcraft: Forever addon for Craftsman's Writs. Filter all 150 writs by turn-in zone, get map waypoints, compare Auctionator prices and buy what each writ needs from one shopping list.">
+<meta name="keywords" content="Craftsman's Writs, WoW Forever addon, Craftsman's Writ turn-in locations, writ addon, Auctionator writs, Craftsman's Writs reputation, WoW Forever professions">
+<meta name="author" content="bootcut">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://bootcutter.github.io/Writs-Ledger/">
+<meta name="theme-color" content="#14110c">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Writs Ledger">
+<meta property="og:title" content="Writs Ledger: every Craftsman's Writ by zone, with prices and a shopping list">
+<meta property="og:description" content="Free WoW Forever addon: filter Craftsman's Writs by turn-in zone, waypoint the NPC, compare Auctionator prices and buy everything from one list.">
+<meta property="og:url" content="https://bootcutter.github.io/Writs-Ledger/">
+<meta property="og:image" content="https://bootcutter.github.io/Writs-Ledger/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Writs Ledger: Craftsman's Writs by zone, prices and shopping list for WoW Forever">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Writs Ledger: Craftsman's Writs addon for WoW Forever">
+<meta name="twitter:description" content="Filter writs by turn-in zone, waypoint the NPC, compare prices, buy from one list.">
+<meta name="twitter:image" content="https://bootcutter.github.io/Writs-Ledger/social.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Writs Ledger",
+      "applicationCategory": "GameApplication",
+      "applicationSubCategory": "World of Warcraft addon",
+      "operatingSystem": "Windows, macOS",
+      "description": "A World of Warcraft: Forever addon that lists all 150 Craftsman's Writs with turn-in zones and map waypoints, Auctionator prices, what you have in bags and bank, and a shopping list with a Buy next button.",
+      "url": "https://bootcutter.github.io/Writs-Ledger/",
+      "downloadUrl": "https://www.curseforge.com/wow/addons/writsledger",
+      "softwareRequirements": "World of Warcraft: Forever, Auctionator",
+      "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@type": "Person", "name": "bootcut" },
+      "codeRepository": "https://github.com/Bootcutter/Writs-Ledger"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What are Craftsman's Writs in WoW Forever?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Craftsman's Writs are profession quests in World of Warcraft: Forever. A writ asks for a crafted item; you turn the writ and the item in to a specific NPC for reputation. Journeyman writs give 75 reputation, Expert writs 125 and Artisan writs 200, before the Legacy perk Diplomat." }
+        },
+        {
+          "@type": "Question",
+          "name": "Where do I turn in Craftsman's Writs?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Each writ has its own turn-in NPC somewhere in Kalimdor or the Eastern Kingdoms. Writs Ledger has the zone and coordinates for 130 of the 150 writs built in, learns the rest when you accept them, and sets a map waypoint on the turn-in with one click." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Writs Ledger need Auctionator?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Writs Ledger reads prices from Auctionator's saved scan data and uses Auctionator's Shopping tab for searches, so Auctionator must be installed and enabled." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Writs Ledger buy things automatically?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. The game requires a real click for every Auction House purchase. The Buy next button does the searching for you and shows the item and its price; each purchase is still your own click." }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Writs Ledger free?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Writs Ledger is free and open source under the GNU GPL v3.0. Download it from CurseForge; the source is on GitHub." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it work on Retail or Classic WoW?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Writs Ledger is made for World of Warcraft: Forever, where Craftsman's Writs exist. It is not built or tested for Retail or Classic." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+<style>
+:root {
+  --bg: #0f0d0a;
+  --bg-2: #17130e;
+  --panel: #1d1812;
+  --panel-2: #241e16;
+  --line: #3a3024;
+  --text: #efe6d6;
+  --muted: #b3a690;
+  --gold: #ffd15c;
+  --gold-2: #f0a830;
+  --jour: #3ddc5a;
+  --exp: #4aa3ff;
+  --art: #c27cff;
+  --red: #ff6b5e;
+  --blue: #66ccff;
+  --radius: 14px;
+  --max: 1120px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(255, 209, 92, 0.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 20%, rgba(194, 124, 255, 0.08), transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--gold); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: #fff; }
+img { max-width: 100%; }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 22px; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 12px; top: 12px; background: var(--gold); color: #000; padding: 8px 12px; border-radius: 8px; z-index: 10; }
+
+/* Nav */
+header.top { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(10px); background: rgba(15, 13, 10, 0.78); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.2px; color: var(--text); text-decoration: none; font-size: 18px; }
+.brand svg { width: 28px; height: 28px; }
+nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; }
+nav a { color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 600; }
+nav a:hover { color: var(--gold); }
+@media (max-width: 760px) { nav ul { display: none; } }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 12px; font-weight: 800; text-decoration: none; font-size: 16px; transition: transform .12s ease, box-shadow .2s ease, background .2s; }
+.btn:active { transform: translateY(1px); }
+.btn-gold { background: linear-gradient(180deg, var(--gold), var(--gold-2)); color: #1a1205; box-shadow: 0 8px 28px rgba(255, 186, 60, 0.28), inset 0 1px 0 rgba(255,255,255,.5); }
+.btn-gold:hover { color: #1a1205; box-shadow: 0 10px 36px rgba(255, 186, 60, 0.42), inset 0 1px 0 rgba(255,255,255,.5); }
+.btn-ghost { border: 1px solid var(--line); color: var(--text); background: rgba(255,255,255,.03); }
+.btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+.btn-sm { padding: 9px 16px; font-size: 14px; border-radius: 10px; }
+
+/* Hero */
+.hero { padding: 76px 0 40px; }
+.hero .wrap { display: grid; grid-template-columns: 1fr 1.05fr; gap: 40px; align-items: center; }
+.hero .wrap > *, .split > *, .zones > * { min-width: 0; }
+.mock .scroll { overflow-x: auto; }
+@media (max-width: 960px) { .hero .wrap { grid-template-columns: 1fr; } }
+.eyebrow { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gold); background: rgba(255, 209, 92, 0.08); border: 1px solid rgba(255, 209, 92, 0.25); padding: 6px 12px; border-radius: 999px; }
+h1 { font-size: clamp(36px, 5.2vw, 60px); line-height: 1.05; letter-spacing: -1.2px; margin: 18px 0 18px; font-weight: 900; }
+h1 .shine { background: linear-gradient(90deg, var(--gold), #fff2c4 40%, var(--gold-2) 70%, var(--gold)); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite; }
+@keyframes shine { to { background-position: 200% center; } }
+.lede { font-size: 19px; color: var(--muted); max-width: 560px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 18px; }
+.meta { display: flex; flex-wrap: wrap; gap: 18px; color: var(--muted); font-size: 14px; }
+.meta span::before { content: "\2726"; color: var(--gold); margin-right: 7px; }
+
+/* Mock window */
+.mock { background: linear-gradient(180deg, #221b13, #18130d); border: 1px solid #4a3c2a; border-radius: 16px; box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,209,92,.06) inset; overflow: hidden; transform: perspective(1400px) rotateY(-6deg) rotateX(2deg); transition: transform .5s ease; }
+.mock:hover { transform: perspective(1400px) rotateY(0) rotateX(0); }
+@media (max-width: 960px) { .mock { transform: none; } }
+.mock-title { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #2a2117; border-bottom: 1px solid #4a3c2a; font-size: 13px; font-weight: 800; color: var(--gold); }
+.mock-title i { width: 10px; height: 10px; border-radius: 50%; background: #5a4630; display: inline-block; margin-left: 5px; }
+.chips { display: flex; gap: 6px; padding: 10px 14px 4px; flex-wrap: wrap; }
+.chip { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; border: 1px solid #5a4630; color: var(--muted); }
+.chip.on { background: rgba(255,209,92,.14); border-color: var(--gold); color: var(--gold); }
+table.mt { width: 100%; border-collapse: collapse; font-size: 12px; }
+.mt th { text-align: left; color: var(--gold); font-weight: 700; padding: 8px 8px; border-bottom: 1px solid rgba(255,209,92,.35); font-size: 11.5px; white-space: nowrap; }
+.mt td { padding: 6px 8px; white-space: nowrap; }
+.mt tr:nth-child(even) td { background: rgba(210, 210, 220, .06); }
+.mt .sep { border-left: 1px solid rgba(255,209,92,.35); }
+.mt .ctr { text-align: center; }
+.j { color: var(--jour); } .e { color: var(--exp); } .a { color: var(--art); }
+.dim { color: #8f8574; } .ok { color: var(--jour); font-weight: 700; } .bank { color: var(--blue); font-weight: 800; }
+.zone { color: #e9e0c6; } .zone::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; background: linear-gradient(135deg, #d8b46a, #8b6a33); box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+.price { display: inline-block; min-width: 64px; text-align: center; padding: 1px 6px; border-radius: 2px; background: #302a21; }
+.price.red { color: var(--red); }
+.mock-foot { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; padding: 9px 14px; font-size: 11.5px; color: var(--muted); border-top: 1px solid #3a2f22; }
+
+/* Sections */
+section { padding: 64px 0; }
+.kicker { color: var(--gold); font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; font-size: 13px; }
+h2 { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.15; letter-spacing: -0.6px; margin: 10px 0 16px; font-weight: 900; }
+h3 { font-size: 20px; margin: 0 0 8px; line-height: 1.3; }
+.section-lede { color: var(--muted); max-width: 760px; font-size: 18px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 46px; align-items: center; }
+.split.rev > :first-child { order: 2; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } .split.rev > :first-child { order: 0; } }
+.ticks { list-style: none; padding: 0; margin: 20px 0 0; }
+.ticks li { position: relative; padding-left: 32px; margin: 12px 0; }
+.ticks li::before { content: ""; position: absolute; left: 0; top: 6px; width: 20px; height: 20px; border-radius: 6px; background: rgba(255,209,92,.14); border: 1px solid rgba(255,209,92,.45); }
+.ticks li::after { content: ""; position: absolute; left: 7px; top: 9px; width: 5px; height: 10px; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ticks strong { color: #fff; }
+
+.card { background: linear-gradient(180deg, var(--panel), var(--bg-2)); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 30px; }
+@media (max-width: 900px) { .grid3 { grid-template-columns: 1fr; } }
+.card .ico { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 14px; background: rgba(255,209,92,.10); border: 1px solid rgba(255,209,92,.3); font-size: 21px; }
+.card p { color: var(--muted); margin: 0; }
+
+/* Zone visual */
+.zones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.zcol { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+.zcol h4 { margin: 0 0 10px; color: var(--gold); font-size: 14px; letter-spacing: .5px; }
+.zrow { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 14.5px; color: var(--muted); }
+.zrow .box { width: 15px; height: 15px; border-radius: 4px; border: 1px solid #6b5a40; margin-right: 9px; display: inline-block; vertical-align: -2px; }
+.zrow.on { color: #fff; }
+.zrow.on .box { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 12px rgba(255,209,92,.45); }
+.zrow em { font-style: normal; color: #7d725f; font-size: 13px; }
+
+/* Buy next demo */
+.shop { background: #0c0b09; border: 1px solid #3f3424; border-radius: 14px; padding: 16px; max-width: 420px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.shop h4 { margin: 0 0 10px; color: var(--gold); font-size: 15px; }
+.sl { display: flex; justify-content: space-between; font-size: 13.5px; padding: 4px 2px; }
+.sl .n { color: #ddd; } .sl.w .n { color: var(--exp); }
+.sl .c { color: #fff; } .sl.d .c { color: var(--jour); } .sl.d .n { opacity: .6; }
+.sl .m { color: var(--blue); margin-right: 6px; font-size: 12px; }
+.pricebox { margin-top: 12px; font-size: 13px; color: #fff; min-height: 40px; }
+.pricebox .p { color: var(--gold); }
+.pricebox .u { color: #8f8574; }
+.bn { position: relative; margin-top: 8px; height: 38px; border-radius: 8px; background: linear-gradient(180deg, #a3171a, #6d0d0f); border: 1px solid #c8a24a; color: #ffd86b; font-weight: 800; font-size: 14px; overflow: hidden; }
+.bn span { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; animation: cycle 9s infinite; }
+.bn span:nth-child(1) { animation-delay: 0s; }
+.bn span:nth-child(2) { animation-delay: 3s; }
+.bn span:nth-child(3) { animation-delay: 6s; }
+@keyframes cycle { 0% { opacity: 0; transform: translateY(8px); } 4%, 30% { opacity: 1; transform: none; } 34%, 100% { opacity: 0; transform: translateY(-8px); } }
+.small-btns { display: flex; gap: 6px; margin-top: 8px; }
+.small-btns div { flex: 1; text-align: center; font-size: 12px; padding: 6px 0; border-radius: 7px; background: linear-gradient(180deg, #a3171a, #6d0d0f); border: 1px solid #8f7232; color: #ffd86b; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .bn span, h1 .shine { animation: none; } .bn span:nth-child(2) { opacity: 1; } }
+
+/* Steps */
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 28px; }
+@media (max-width: 900px) { .steps { grid-template-columns: 1fr; } }
+.step { position: relative; padding-top: 52px; }
+.step::before { counter-increment: s; content: counter(s); position: absolute; top: 18px; left: 24px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: #1a1205; background: linear-gradient(180deg, var(--gold), var(--gold-2)); }
+code, kbd { font-family: ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; font-size: .9em; background: #2a231a; border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; color: #ffe7a6; }
+
+/* Tables */
+table.ref { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 15.5px; }
+.ref th, .ref td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ref th { color: var(--gold); font-size: 13px; letter-spacing: .6px; text-transform: uppercase; }
+.ref td:first-child { white-space: nowrap; font-weight: 700; }
+.tier-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+@media (max-width: 700px) { .tier-cards { grid-template-columns: 1fr; } }
+.tier { border-radius: var(--radius); padding: 20px; border: 1px solid; background: var(--panel); }
+.tier b { font-size: 34px; display: block; line-height: 1; }
+.tier.tj { border-color: rgba(61,220,90,.45); } .tier.tj b { color: var(--jour); }
+.tier.te { border-color: rgba(74,163,255,.45); } .tier.te b { color: var(--exp); }
+.tier.ta { border-color: rgba(194,124,255,.45); } .tier.ta b { color: var(--art); }
+.tier span { color: var(--muted); font-size: 14px; }
+
+/* FAQ */
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 20px; margin: 10px 0; }
+details[open] { border-color: rgba(255,209,92,.4); }
+summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 800; font-size: 17px; display: flex; justify-content: space-between; gap: 12px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: var(--gold); font-size: 22px; line-height: 1; }
+details[open] summary::after { content: "\2212"; }
+details p { margin: 0 0 18px; color: var(--muted); }
+
+/* Final CTA */
+.final { text-align: center; background: radial-gradient(600px 240px at 50% 0%, rgba(255,209,92,.16), transparent 70%), var(--bg-2); border: 1px solid var(--line); border-radius: 22px; padding: 56px 24px; }
+.final .cta { justify-content: center; }
+
+footer { border-top: 1px solid var(--line); padding: 34px 0 50px; color: #8f8574; font-size: 14px; }
+footer .wrap { display: grid; gap: 10px; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Writs Ledger home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd15c"/><stop offset="1" stop-color="#f0a830"/></linearGradient></defs><rect x="5" y="3" width="22" height="26" rx="4" fill="url(#g)"/><path d="M10 10h12M10 15h12M10 20h7" stroke="#2a1d08" stroke-width="2.4" stroke-linecap="round"/></svg>
+      Writs Ledger
+    </a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#zones">Zones</a></li>
+        <li><a href="#shopping">Shopping list</a></li>
+        <li><a href="#table">Prices</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn-gold btn-sm" href="https://www.curseforge.com/wow/addons/writsledger">Download</a>
+  </div>
+</header>
+
+<main id="main">
+<!-- Hero -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Free addon for WoW: Forever</span>
+      <h1>Every <span class="shine">Craftsman's Writ</span>, sorted by where you're going.</h1>
+      <p class="lede">Writs Ledger puts all 150 Craftsman's Writs in one table. Pick the zones on your route, waypoint each turn-in NPC in one click, see what every writ costs on the Auction House, and buy everything they need from a single shopping list.</p>
+      <div class="cta">
+        <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/writsledger">Download on CurseForge</a>
+        <a class="btn btn-ghost" href="https://github.com/Bootcutter/Writs-Ledger">View source on GitHub</a>
+      </div>
+      <div class="meta"><span>150 writs</span><span>130 turn-ins built in</span><span>Works with Auctionator</span><span>Open source (GPL-3.0)</span></div>
+    </div>
+
+    <figure class="mock" aria-label="Illustration of the Writs Ledger window: writs filtered to Tanaris, The Hinterlands and Searing Gorge, with what you have and the buy prices">
+      <div class="mock-title">Writs Ledger <span><i></i><i></i><i></i></span></div>
+      <div class="chips"><span class="chip on">Blasted Lands</span><span class="chip on">Searing Gorge</span><span class="chip on">Wetlands</span><span class="chip on">Tanaris</span><span class="chip">+ 25 zones</span></div>
+      <div class="scroll"><table class="mt" role="presentation">
+        <thead><tr><th>Writ (requested item)</th><th>Turn-in</th><th class="sep">Have</th><th class="sep ctr">Buy</th></tr></thead>
+        <tbody>
+          <tr><td class="a">Radiant Belt</td><td><span class="zone">Blasted Lands 52, 35</span></td><td class="sep ctr ok">&#10003;</td><td class="sep ctr"><span class="price">13g 90s</span></td></tr>
+          <tr><td class="e">Fire Goggles</td><td><span class="zone">Searing Gorge 41, 58</span></td><td class="sep ctr ok">1/1<span class="bank">B</span></td><td class="sep ctr"><span class="price">9g 05s</span></td></tr>
+          <tr><td class="j">Crafted Solid Shot <span class="dim">x200</span></td><td><span class="zone">Wetlands 50, 38</span></td><td class="sep ctr">120/200</td><td class="sep ctr"><span class="price">2g 45s</span></td></tr>
+          <tr><td class="e">Goblin Rocket Fuel</td><td><span class="zone">Tanaris 51, 27</span></td><td class="sep ctr"></td><td class="sep ctr"><span class="price red">--</span></td></tr>
+        </tbody>
+      </table></div>
+      <div class="mock-foot"><span>4 writs shown, 3 with writ and item on the AH</span><span>Daily reset in 5 h 12 min</span></div>
+    </figure>
+  </div>
+</section>
+
+<!-- Feature trio -->
+<section style="padding-top: 10px">
+  <div class="wrap">
+    <div class="grid3">
+      <div class="card"><div class="ico" aria-hidden="true">&#x1F5FA;</div><h3>Plan by zone</h3><p>Tick the zones you'll pass through and see only the writs you can hand in there. One click puts a waypoint on the turn-in NPC.</p></div>
+      <div class="card"><div class="ico" aria-hidden="true">&#x1F6D2;</div><h3>Shop in one place</h3><p>Tick writs onto a shopping list that sits beside the Auction House, ticks lines off as you buy and counts what's already in your bank.</p></div>
+      <div class="card"><div class="ico" aria-hidden="true">&#x1FA99;</div><h3>Know the price</h3><p>Writ price, item price and both together for every writ, straight from Auctionator's data, so you pick the cheapest reputation first.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Zones -->
+<section id="zones">
+  <div class="wrap split">
+    <div>
+      <div class="kicker">Turn-in locations</div>
+      <h2>Plan your writ route by zone</h2>
+      <p class="section-lede">Every Craftsman's Writ is handed in to one NPC, and they're spread over two continents. Instead of looking each one up, tell Writs Ledger where you're headed.</p>
+      <ul class="ticks">
+        <li><strong>Zone filter grouped by continent.</strong> The Zones button lists every turn-in zone in Kalimdor and the Eastern Kingdoms with how many writs each has. Tick a continent to take all its zones at once.</li>
+        <li><strong>130 of 150 turn-in points built in,</strong> with zone and coordinates. The others are learned automatically the first time you accept that writ, and saved for every character on your account.</li>
+        <li><strong>One-click waypoints.</strong> Click a turn-in and the world map opens with a waypoint on the NPC. Prefer to stay at the Auction House? Untick "Open map on turn-in click" and it only sets the waypoint.</li>
+        <li><strong>The tooltip names the NPC,</strong> and tells you whether the point is confirmed from your own quest log (white) or comes from the built-in data (pale).</li>
+      </ul>
+    </div>
+    <div class="zones" aria-label="Illustration of the zone filter">
+      <div class="zcol">
+        <h4>KALIMDOR</h4>
+        <div class="zrow on"><span><span class="box"></span>Tanaris</span><em>5</em></div>
+        <div class="zrow"><span><span class="box"></span>Felwood</span><em>6</em></div>
+        <div class="zrow"><span><span class="box"></span>Winterspring</span><em>3</em></div>
+        <div class="zrow on"><span><span class="box"></span>Un'Goro Crater</span><em>4</em></div>
+        <div class="zrow"><span><span class="box"></span>Silithus</span><em>3</em></div>
+      </div>
+      <div class="zcol">
+        <h4>EASTERN KINGDOMS</h4>
+        <div class="zrow on"><span><span class="box"></span>The Hinterlands</span><em>5</em></div>
+        <div class="zrow on"><span><span class="box"></span>Searing Gorge</span><em>5</em></div>
+        <div class="zrow"><span><span class="box"></span>Burning Steppes</span><em>3</em></div>
+        <div class="zrow"><span><span class="box"></span>Western Plaguelands</span><em>3</em></div>
+        <div class="zrow"><span><span class="box"></span>Stranglethorn Vale</span><em>5</em></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Shopping -->
+<section id="shopping">
+  <div class="wrap split rev">
+    <div>
+      <div class="kicker">Shopping list</div>
+      <h2>A shopping list that does the searching for you</h2>
+      <p class="section-lede">Tick the writs you want to do. The list collects each writ and the items it asks for, and sits right beside the Auction House window.</p>
+      <ul class="ticks">
+        <li><strong>Buy next: one button, click after click.</strong> It searches for the next missing item, then offers the cheapest listing that isn't yours. Its label always says what the next click does: <em>Find</em>, <em>Buy</em>, or for stackable items <em>Confirm</em> at the exact price the server quoted.</li>
+        <li><strong>A price check before every purchase.</strong> A box above the button shows the item, its price and Auctionator's usual price, in red when it's over 1.5&times; that. A new price must be on screen for a second before the button takes a click, so a double-click can never buy by accident.</li>
+        <li><strong>Lines tick off as you buy,</strong> even though Forever sends purchases by mail: they count right away and show "in the mail" until they arrive. Turned-in writs leave the list by themselves.</li>
+        <li><strong>Your bank counts.</strong> Writs Ledger remembers what's in your bank from your last visit, so the list never buys what you already own.</li>
+        <li><strong>Save it to Auctionator.</strong> "To Auctionator" stores the whole list, with quantities, as an Auctionator shopping list you can reuse on any character.</li>
+      </ul>
+    </div>
+    <div class="shop" aria-label="Illustration of the shopping list with the Buy next button">
+      <h4>Writs shopping list</h4>
+      <div class="sl w"><span class="n">Mithril Spurs (writ)</span><span class="c">1/1</span></div>
+      <div class="sl"><span class="n">&nbsp;&nbsp;&nbsp;&nbsp;Mithril Spurs</span><span class="c">1/2</span></div>
+      <div class="sl w d"><span class="n">Fire Goggles (writ)</span><span class="c"><span class="m">(1 bank)</span>1/1</span></div>
+      <div class="sl d"><span class="n">&nbsp;&nbsp;&nbsp;&nbsp;Fire Goggles</span><span class="c"><span class="m">(1 mail)</span>1/1</span></div>
+      <div class="sl"><span class="n">&nbsp;&nbsp;&nbsp;&nbsp;Crafted Solid Shot</span><span class="c">120/200</span></div>
+      <div class="pricebox">Mithril Spurs<br><span class="p">9g 80s</span> <span class="u">(usually 10g 20s)</span></div>
+      <div class="bn" role="img" aria-label="The Buy next button cycles through Find, Buy and Confirm"><span>Find: Mithril Spurs</span><span>Buy &ndash; 9g 80s</span><span>Confirm &ndash; 64s</span></div>
+      <div class="small-btns"><div>Search all</div><div>To Auctionator</div><div>Clear</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Table / prices -->
+<section id="table">
+  <div class="wrap">
+    <div class="kicker">The writ table</div>
+    <h2>Every writ, its reputation and its price, side by side</h2>
+    <p class="section-lede">One sortable table for all 150 Craftsman's Writs. Each row shows the tier, profession, the item the writ asks for and how many, the turn-in, what you already have, and what the writ, the item and both together cost.</p>
+
+    <div class="tier-cards">
+      <div class="tier tj"><b>75</b><span>reputation per <strong class="j">Journeyman</strong> writ</span></div>
+      <div class="tier te"><b>125</b><span>reputation per <strong class="e">Expert</strong> writ</span></div>
+      <div class="tier ta"><b>200</b><span>reputation per <strong class="a">Artisan</strong> writ</span></div>
+    </div>
+    <p class="dim" style="font-size:14px;margin-top:10px">Before the Legacy perk Diplomat, which adds up to 10%. Writ names in the table are coloured by tier, and the tier boxes double as the legend.</p>
+
+    <div class="grid3">
+      <div class="card"><h3>Prices from Auctionator</h3><p>Read from Auctionator's saved scan, so the table works anywhere in the world. Prices older than today are grey with their age in days.</p></div>
+      <div class="card"><h3>Spot what's not listed</h3><p>A writ or item that wasn't on the Auction House in the last scan gets a red price and a red-tinted line. Tick "Only both on AH" to hide them.</p></div>
+      <div class="card"><h3>Click a price to buy</h3><p>At the Auction House each price is a button: writ, item, or both, opening an exact search in Auctionator's Shopping tab.</p></div>
+      <div class="card"><h3>What you have</h3><p>Have columns show whether you carry the writ, how many of its items you have (2/5), what's in your bank (B) and which writs this character finished today.</p></div>
+      <div class="card"><h3>Full scan from the table</h3><p>Start Auctionator's full scan with one button and watch its progress. Buying pauses while it runs, so nothing cuts the scan short.</p></div>
+      <div class="card"><h3>Writ tooltips everywhere</h3><p>Hover a writ in your bags, the Auction House or a chat link for its tier, reputation, turn-in and cost. Items your writs need are marked "Writ item" so you don't sell them.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Install -->
+<section id="install">
+  <div class="wrap">
+    <div class="kicker">Get started</div>
+    <h2>Install Writs Ledger in two minutes</h2>
+    <div class="steps">
+      <div class="card step"><h3>Install both addons</h3><p>Get <a href="https://www.curseforge.com/wow/addons/writsledger">Writs Ledger</a> and <a href="https://www.curseforge.com/wow/addons/auctionator">Auctionator</a> from CurseForge, with the CurseForge app or by unzipping into your <code>_forever_/Interface/AddOns</code> folder.</p></div>
+      <div class="card step"><h3>Scan once</h3><p>Visit an Auction House and click <strong>Auctionator Full Scan</strong> in the table (or scan from Auctionator). Prices fill in when the scan finishes.</p></div>
+      <div class="card step"><h3>Open the ledger</h3><p>Type <code>/wledger</code> or click the <strong>Writs Ledger</strong> button on top of the Auction House window. Pick your zones and go.</p></div>
+    </div>
+
+    <h3 style="margin-top:44px">Commands and clicks</h3>
+    <table class="ref">
+      <thead><tr><th>Action</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>/wledger</code></td><td>Opens or closes the table. <code>/writsledger</code> works too.</td></tr>
+        <tr><td><code>/wledger learn</code></td><td>Reads your bags and quest log again.</td></tr>
+        <tr><td><code>/wledger size 120</code></td><td>Sets the window and text size, 80&ndash;150%. Also in Options &gt; AddOns and with the A&minus; / A+ buttons.</td></tr>
+        <tr><td><code>/wledger lastbuy</code></td><td>Shows the last Auction House purchase line, for bug reports.</td></tr>
+        <tr><td>Zones button</td><td>Picks the turn-in zones to show, grouped by continent.</td></tr>
+        <tr><td>Click a turn-in</td><td>Opens the world map with a waypoint on the NPC.</td></tr>
+        <tr><td>Tick a row's box</td><td>Adds the writ to your shopping list. The header box adds every writ shown.</td></tr>
+        <tr><td>Click a price</td><td>At the Auction House: searches for the writ, the item or both.</td></tr>
+        <tr><td>Shift-click a row</td><td>Links the writ in chat.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="wrap">
+    <div class="kicker">FAQ</div>
+    <h2>Craftsman's Writs questions, answered</h2>
+    <details><summary>What are Craftsman's Writs in WoW Forever?</summary><p>Craftsman's Writs are profession quests in World of Warcraft: Forever. A writ asks for a crafted item; you turn the writ and the item in to a specific NPC for reputation. Journeyman writs give 75 reputation, Expert writs 125 and Artisan writs 200, before the Legacy perk Diplomat. Writs and the items they ask for can both be bought on the Auction House.</p></details>
+    <details><summary>Where do I turn in Craftsman's Writs?</summary><p>Each writ has its own turn-in NPC somewhere in Kalimdor or the Eastern Kingdoms, from Moonglade and Winterspring to Tanaris, the Hinterlands and Searing Gorge. Writs Ledger has the zone and coordinates for 130 of the 150 writs built in, learns the rest when you accept them, and sets a map waypoint on the turn-in with one click.</p></details>
+    <details><summary>Which writ is the cheapest reputation?</summary><p>Sort the table by the <em>Writ + item</em> price: it adds the writ's price to the cost of all the items it asks for. Compare that with the tier's reputation, and filter to the zones on your route so you only buy writs you'll actually hand in.</p></details>
+    <details><summary>Does Writs Ledger need Auctionator?</summary><p>Yes. Writs Ledger reads prices from Auctionator's saved scan data and uses Auctionator's Shopping tab for searches, so Auctionator must be installed and enabled.</p></details>
+    <details><summary>Does it buy things automatically?</summary><p>No. The game requires a real click for every Auction House purchase, and Writs Ledger respects that. The Buy next button does the searching and shows the item and its price; each purchase is still your own click.</p></details>
+    <details><summary>Does it know what's in my bank?</summary><p>Addons can only read your bank while it's open, so Writs Ledger saves your bank's writs and requested items every time you open it, per character, and uses that list everywhere else, the way Auctionator keeps prices between scans.</p></details>
+    <details><summary>Does it work on Retail or Classic WoW?</summary><p>Writs Ledger is made for World of Warcraft: Forever, where Craftsman's Writs exist. It is not built or tested for Retail or Classic.</p></details>
+    <details><summary>Is Writs Ledger free?</summary><p>Yes, and open source under the GNU GPL v3.0. Download it from <a href="https://www.curseforge.com/wow/addons/writsledger">CurseForge</a>; the source code is on <a href="https://github.com/Bootcutter/Writs-Ledger">GitHub</a>.</p></details>
+  </div>
+</section>
+
+<!-- Final CTA -->
+<section>
+  <div class="wrap">
+    <div class="final">
+      <h2>Stop alt-tabbing for turn-in coordinates.</h2>
+      <p class="section-lede" style="margin:0 auto">Every writ, every zone, every price, in one window.</p>
+      <div class="cta">
+        <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/writsledger">Download Writs Ledger</a>
+        <a class="btn btn-ghost" href="https://github.com/Bootcutter/Writs-Ledger/issues">Report a bug</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div><strong style="color:var(--text)">Writs Ledger</strong> by bootcut. Free and open source under the <a href="https://github.com/Bootcutter/Writs-Ledger/blob/main/LICENSE.md">GNU GPL v3.0</a>.</div>
+    <div>Built-in writ list and turn-in points adapted from <a href="https://github.com/emsw0rth/craftmanshelper">Craftman's Helper</a> by emsw0rth (GPL-3.0), which builds on <a href="https://github.com/Questie/Questie">QuestieDB</a> and Wowhead's Craftsman's Writs guide. 19 more turn-ins from <a href="https://github.com/ATTWoWAddon/AllTheThings">AllTheThings</a> (MIT).</div>
+    <div>Not made by or affiliated with Blizzard Entertainment or the Auctionator authors. World of Warcraft is a trademark of Blizzard Entertainment, Inc.</div>
+  </div>
+</footer>
+</body>
+</html>
