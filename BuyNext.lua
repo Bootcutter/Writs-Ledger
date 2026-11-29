@@ -6,6 +6,7 @@ local _, ns = ...
 -- this never buys on its own.
 --
 --   Find: X (n)            -> browse search for X, then a search of its item key
+--                             (exact name, no random suffix: see OnBrowse)
 --   Buy: X - 2g 40s        -> gear/writs: PlaceBid on the cheapest buyout
 --   Buy: X x3 - 1g 20s     -> stackables: StartCommoditiesPurchase (asks the server for the price)
 --   Confirm: X x3 - 1g 22s -> stackables: ConfirmCommoditiesPurchase at that price
@@ -16,7 +17,9 @@ local _, ns = ...
 
 local EXPENSIVE = 1.5 -- unit price above this times Auctionator's saved price: warn
 local WAIT = 8        -- seconds to wait for the AH to answer
-local READ_TIME = 1   -- seconds a new price is shown before Buy/Confirm accepts a click
+-- Seconds a new price is shown, button greyed, before Buy/Confirm takes a
+-- click: longer than a double-click, so one never buys by accident.
+local READ_TIME = 0.6
 local ITEM_SORTS = { { sortOrder = 4, reverseSort = false } }      -- buyout (as Auctionator)
 local COMMODITY_SORTS = { { sortOrder = 0, reverseSort = false } } -- unit price
 
@@ -49,6 +52,7 @@ local LISTEN = {
     "COMMODITY_SEARCH_RESULTS_UPDATED", "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE",
     "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED", "AUCTION_HOUSE_PURCHASE_COMPLETED",
     "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY",
+    "ITEM_KEY_ITEM_INFO_RECEIVED", -- a result's name loaded: check it again
 }
 local listening = false
 local function Listen(on)
@@ -73,6 +77,13 @@ local function SetPhase(newPhase, note)
     message = note
     waitToken = waitToken + 1
     if newPhase == "idle" then target = nil end
+    -- A new price: the button is greyed for READ_TIME, then lights up.
+    if newPhase == "ready" or newPhase == "confirm" then
+        local token = waitToken
+        C_Timer.After(READ_TIME + 0.05, function()
+            if token == waitToken then Refresh() end
+        end)
+    end
     Listen(newPhase == "browsing" or newPhase == "searching" or newPhase == "quoting" or newPhase == "buying")
     Refresh()
 end
@@ -137,21 +148,41 @@ local function KeyName(itemKey)
     return ok and type(info) == "table" and Plain(info.itemName) or nil, info
 end
 
+-- EXACT ITEM ONLY. Random-suffix items ("Wild Leather Helmet of Agility")
+-- share the item ID of the plain item ("Wild Leather Helmet"), so the ID
+-- alone never decides: the full name must be exactly the shopping line's
+-- name, and the listing must have no suffix. A name that cannot be read
+-- counts as no match.
+local function NoSuffix(itemKey)
+    return (Plain(itemKey and itemKey.itemSuffix) or 0) == 0
+end
+
+local function NameFromLink(link)
+    link = Plain(link)
+    return type(link) == "string" and link:match("|h%[(.-)%]|h") or nil
+end
+
 -- Browse results: find the exact item and search its listings.
 local function OnBrowse()
     if phase ~= "browsing" or not target then return end
     local ok, results = Call(AH and AH.GetBrowseResults)
     if not ok or type(results) ~= "table" then return end
-    local found
+    local found, unread = nil, false
     for _, result in ipairs(results) do
         local key = result.itemKey
         local id = key and Plain(key.itemID)
-        if id and (id == target.itemID or (not target.itemID and KeyName(key) == target.name)) then
-            found = key
-            break
+        if id and NoSuffix(key) and (not target.itemID or id == target.itemID) then
+            local name = KeyName(key)
+            if name == target.name then
+                found = key
+                break
+            elseif name == nil then
+                unread = true -- item data still loading: ITEM_KEY_ITEM_INFO_RECEIVED retries
+            end
         end
     end
     if not found then
+        if unread then return end
         -- Only part of the results so far: ask for the rest before giving up.
         local _, full = Call(AH and AH.HasFullBrowseResults)
         if full == false and Call(AH and AH.RequestMoreBrowseResults) then return end
@@ -210,7 +241,9 @@ local function OnItemResults(itemKey)
     local best
     for index = 1, count or 0 do
         local _, row = Call(AH.GetItemSearchResultInfo, target.itemKey, index)
-        if type(row) == "table" and not Plain(row.containsOwnerItem) then
+        -- Every listing is checked again: no suffix, exact name from its link.
+        if type(row) == "table" and not Plain(row.containsOwnerItem)
+            and NoSuffix(row.itemKey) and NameFromLink(row.itemLink) == target.name then
             local buyout = Plain(row.buyoutAmount)
             if buyout and buyout > 0 and (not best or buyout < best.price) then
                 best = { auctionID = Plain(row.auctionID), price = buyout, quantity = Plain(row.quantity) or 1 }
@@ -241,6 +274,15 @@ local function Buy()
         SetPhase("quoting")
         Timeout("no price from the AH")
     else
+        -- Last check, right before paying: this exact auction must be the
+        -- exact item. Anything else (or an unreadable auction) buys nothing.
+        local _, auction = Call(AH.GetAuctionInfoByID, target.auctionID)
+        local name = type(auction) == "table" and NameFromLink(auction.itemLink)
+        if name ~= target.name or (type(auction) == "table" and not NoSuffix(auction.itemKey)) then
+            ns.Report(("did not buy: that auction is %s, not %s."):format(
+                name and ("\"" .. name .. "\"") or "not readable", target.name))
+            return SetPhase("idle", "not the exact item")
+        end
         local ok = Call(AH.PlaceBid, target.auctionID, target.total)
         if not ok then return SetPhase("idle", "buy failed") end
         SetPhase("buying")
@@ -271,7 +313,8 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         local send = pendingSend
         pendingSend = nil
         if send then send() end
-    elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
+    elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED"
+        or event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
         OnBrowse()
     elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
         OnCommodityResults(arg1)
@@ -342,12 +385,16 @@ local function Label()
     if phase == "quoting" then return "Getting the exact price...", false end
     if phase == "buying" then return "Buying...", false end
     if phase == "none" then return RED .. "Not on AH|r - skip", true end
+    -- Just shown: greyed (no click yet) until the price has been seen.
+    local reading = GetTime() - phaseAt < READ_TIME
     if phase == "ready" then
         local text = "Buy - " .. Money(target.total)
+        if reading then return text, false end
         return (Expensive() and RED .. text .. "|r" or text), true
     end
     if phase == "confirm" then
         local text = "Confirm - " .. Money(target.total)
+        if reading then return text, false end
         return (Expensive() and RED .. text .. "|r" or text), true
     end
     local name, quantity = NextLine()
@@ -360,12 +407,24 @@ local function Label()
     return GREY .. "All bought|r", false
 end
 
+-- Skips the current item (or the next one, before Find): no purchase, and a
+-- price quote is dropped. "Retry N skipped" brings skipped items back.
+local function Skip()
+    if not ns.ahOpen or ns.AuctionatorScanning() then return end
+    local name = target and target.name or NextLine()
+    if name then skipped[name] = true end
+    SetPhase("idle")
+end
+
+local function CanSkip()
+    return ns.ahOpen and not ns.AuctionatorScanning() and phase ~= "buying"
+        and (target ~= nil or NextLine() ~= nil)
+end
+
 local function OnClick(_, mouseButton)
     if not ns.ahOpen or ns.AuctionatorScanning() then return end
     if mouseButton == "RightButton" then
-        local name = target and target.name or NextLine()
-        if name then skipped[name] = true end
-        SetPhase("idle")
+        Skip()
         return
     end
     -- A new price needs a moment to be read: a double-click must not buy.
@@ -382,7 +441,12 @@ local function OnClick(_, mouseButton)
     end
 end
 
-function ns.CreateBuyNextButton(parent, width)
+local SKIP_WIDTH = 52
+local skipButton
+
+function ns.CreateBuyNextButton(parent, fullWidth)
+    -- Buy next, with a small Skip button right of it.
+    local width = fullWidth - SKIP_WIDTH - 4
     button = ns.CreateButton(parent, "Buy next", width, OnClick)
     button:SetHeight(22)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -395,11 +459,20 @@ function ns.CreateBuyNextButton(parent, width)
     -- Below the button: above it, the tooltip would cover the shopping list.
     ns.SetSimpleTooltip(button, "Buy next",
         "Click again and again: Find, then Buy (stackable items: Buy, then Confirm). "
-        .. "Red: over 1.5x the usual price. Right-click: skip.", "ANCHOR_BOTTOM")
+        .. "Red: over 1.5x the usual price. Skip (or right-click): leave this item for now.", "ANCHOR_BOTTOM")
+
+    skipButton = ns.CreateButton(parent, "Skip", SKIP_WIDTH, Skip)
+    skipButton:SetHeight(22)
+    skipButton:SetPoint("LEFT", button, "RIGHT", 4, 0)
+    skipButton:SetMotionScriptsWhileDisabled(true)
+    ns.SetSimpleTooltip(skipButton, "Skip",
+        "Don't buy this one: moves on to the next missing item. Nothing is bought, and a price "
+        .. "already asked for is dropped. At the end, \"Retry N skipped\" tries the skipped ones again.",
+        "ANCHOR_BOTTOM")
 
     info = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     info:SetPoint("BOTTOMLEFT", button, "TOPLEFT", 2, 4)
-    info:SetWidth(width - 4)
+    info:SetWidth(fullWidth - 4)
     info:SetJustifyH("LEFT")
     info:SetJustifyV("BOTTOM")
     info:SetSpacing(2)
@@ -411,6 +484,7 @@ function ns.UpdateBuyNext()
     local text, enabled = Label()
     button:SetText(text)
     button:SetEnabled(enabled)
+    if skipButton then skipButton:SetEnabled(CanSkip()) end
     if info then info:SetText(InfoText()) end
 end
 

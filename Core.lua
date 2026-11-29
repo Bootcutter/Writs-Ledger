@@ -483,6 +483,21 @@ function ns.SetWindowScale(value)
     return value
 end
 
+-- Optional columns in the writ table (account-wide; all on by default):
+--   profession = the Profession column
+--   have       = the Have: Writ / Items columns
+--   fullPrices = Buy: Writ / Item / Writ + item (off: one Price column, writ + item)
+function ns.ColumnSetting(key)
+    local columns = db and type(db.columns) == "table" and db.columns
+    return not columns or columns[key] ~= false
+end
+
+function ns.SetColumnSetting(key, on)
+    if not db then return end
+    db.columns = type(db.columns) == "table" and db.columns or {}
+    db.columns[key] = on and true or false
+end
+
 function ns.OpenMapOnClick()
     return not db or db.openMap ~= false
 end

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- **Fixed: Buy next could buy a random-suffix version of an item.** "Wild Leather Helmet" on the list bought "Wild Leather Helmet of Agility", because both share an item ID. Buy next now only takes the exact item: the full name must match and the listing must have no suffix, checked on the search, on every listing, and once more on the auction itself right before paying. If anything does not match exactly (or cannot be read), nothing is bought and chat says why.
+- **Done** moved out of the Have area to its own column right after the writ's name, and a writ this character has turned in today now dims its whole row (not just the name), so it reads as "skip for today" at a glance.
+- New filter **Hide done today**, next to the search box: hides the writs this character has already turned in today.
+- Choose your columns: click the new **cog** in the title bar (next to A- / A+), right-click any column header, or go to Options > AddOns > Writs Ledger. You can hide the Profession column, the Have columns and the full price breakdown; with full prices off, one **Price** column shows the writ and its items together (click it to search for both). The window narrows to fit (down to 800 px), and any spare room goes to the writ names and turn-ins. Without the Profession column the Profession button goes too (and its filter is cleared). Saved for your whole account.
+- Shopping list: a small **Skip** button next to Buy next leaves the current item for now and moves on (what right-click did, but visible). Nothing is bought and a price already asked for is dropped; "Retry N skipped" brings them back at the end.
+- Buy next: right after a new price appears, the button is now greyed for a moment (0.6 s, was an invisible 1 s) and then lights up. Before, early clicks were silently ignored and it felt like the button needed several clicks.
+- **Open map on turn-in click** moved from the filter bar into that same menu and Options.
+- The controls above the table are tidied into three rows: tiers with the scan on the right; Profession, Zones and Search with the shopping list on the right; and the three filter boxes (Only what I have, Only both on AH, Hide done today) together on one line. The hint at the bottom has its own line.
+
 ## 0.4.1
 
 - The table is tidier: the prices are now the buy buttons, in a **Buy:** area at the right of the table behind a separator line. Each price sits in a small flat box with rounded corners (lighter at the Auction House, dim elsewhere); it turns gold, with a gold edge, when you hover it at the Auction House; click it to search for the writ, the item, or both under **Writ + item**. The separate Buy / Buy / Both buttons are gone, which leaves more room for names and turn-ins.
@@ -14,7 +25,7 @@
 - Turn-in points for 19 more writs (130 of 150 now), from AllTheThings: Greater Fire Protection Potion, Limited Invulnerability Potion, Major Rejuvenation Potion, Golden Scale Gauntlets, Wicked Mithril Blade, Orcish War Leggings, Radiant Belt, Fire Goggles, Mechanical Dragonling, Green Lens, Sniper Scope, Truesilver Transformer, Turtle Scale Breastplate, Runic Leather Bracers, Wicked Leather Bracers, Cindercloth Robe, Felcloth Boots, Soul Pouch and Wizardweave Turban. As before, accepting a writ confirms its point from your quest log.
 - Lines where the writ or the requested item was not on the Auction House in the last scan are tinted red, with the missing price in red; the row tooltip says which one is missing. A new "Only both on AH" box hides those lines. The bottom line now counts writs with both on the AH.
 - Shopping list: a **To Auctionator** button saves the whole list (bought or not), with the quantities the writs need, as Auctionator's shopping list "Writs Ledger" (replaced each time). At the Auction House Auctionator searches it right away; not available while Auctionator scans.
-- Shopping list: a **Buy next** button you click over and over. Each click does one step and the label says which: Find (search the next missing item), Buy (cheapest listing; for gear and writs this buys it), Confirm (stackable items: pays the exact price the server quoted). It warns in red when a price is over 1.5x the usual one, skips items that are not on the AH, and right-click skips an item. A box above it shows the item, its price and the usual price; a new price must be on screen for a second before Buy or Confirm takes a click, so a double-click never buys. Purchases tick off on the list as before.
+- Shopping list: a **Buy next** button you click over and over. Each click does one step and the label says which: Find (search the next missing item), Buy (cheapest listing; for gear and writs this buys it), Confirm (stackable items: pays the exact price the server quoted). It warns in red when a price is over 1.5x the usual one, skips items that are not on the AH, and right-click skips an item. A box above it shows the item, its price and the usual price; a new price shows with the button greyed for a moment before Buy or Confirm takes a click, so a double-click never buys. Purchases tick off on the list as before.
 
 ## 0.3.2
 

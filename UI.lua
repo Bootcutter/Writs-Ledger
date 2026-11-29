@@ -9,33 +9,95 @@ local addonName, ns = ...
 
 local ROW_HEIGHT = 20
 local VISIBLE_ROWS = 20
-local WIDTH = 1024 -- room for the scroll bar right of the last price
-local HEADER_Y = -88
+local WIDTH = 1024     -- widest window (every column shown); Layout() sets the real width
+local MIN_WIDTH = 800  -- narrowest: the filter rows above the table need this much
+local HEADER_Y = -114  -- below the three filter rows
 
--- Column layout: key, title, x, width, justify, sort key, header tooltip.
+-- Columns, left to right: key, title, width, justify, sort key, header
+-- tooltip. `show`: the setting that shows it (ns.ColumnSetting; none =
+-- always shown). `group`: the separated area it belongs to ("have", "buy").
+-- `grow`: share of the room left by hidden columns. Positions (x) are
+-- computed by Layout().
 local COLUMNS = {
-    { key = "name",   title = "Writ (requested item)", x = 30,  width = 228, justify = "LEFT",  sort = "name" },
-    { key = "prof",   title = "Profession",             x = 262, width = 96,  justify = "LEFT",  sort = "profession" },
-    { key = "turnIn", title = "Turn-in",                x = 362, width = 184, justify = "LEFT",  sort = "turnIn" },
+    { key = "name",   title = "Writ (requested item)", width = 196, justify = "LEFT",  sort = "name", grow = 0.4 },
+    { key = "done",   title = "Done",                   width = 30,  justify = "CENTER", sort = "done",
+      tip = "A check: this character has turned in this writ today, and the whole row is dimmed. It can be done again after the daily reset." },
+    { key = "prof",   title = "Profession",             width = 96,  justify = "LEFT",  sort = "profession", show = "profession" },
+    { key = "turnIn", title = "Turn-in",                width = 214, justify = "LEFT",  sort = "turnIn", grow = 0.6 },
     -- The have area, right of a separator: what you already have.
-    { key = "haveWrit", title = "Writ",                 x = 592, width = 30,  justify = "CENTER", sort = "haveWrit",
+    { key = "haveWrit", title = "Writ",                 width = 30,  justify = "CENTER", sort = "haveWrit", show = "have", group = "have",
       tip = "A check: the writ is in your bags. |cff66ccffB|r: it is in your bank." },
-    { key = "have",   title = "Items",                  x = 626, width = 34,  justify = "CENTER", sort = "have",
+    { key = "have",   title = "Items",                  width = 34,  justify = "CENTER", sort = "have", show = "have", group = "have",
       tip = "Requested items in your bags and bank: |cffffffff2/5|r is 2 of the 5 the writ asks for, "
           .. "|cff20ff205/5|r is enough. |cff66ccffB|r: some are in your bank. Empty: none. The bank is read "
           .. "whenever you open it, so it shows what it held at your last visit." },
-    { key = "done",   title = "Done",                   x = 664, width = 30,  justify = "CENTER", sort = "done",
-      tip = "A check: this character has turned in this writ today. It can be done again after the daily reset." },
     -- The buy area, right of a separator: each price is a button.
-    { key = "writ",   title = "Writ",                   x = 744, width = 76,  justify = "CENTER", sort = "writ", price = true,
+    { key = "writ",   title = "Writ",                   width = 76,  justify = "CENTER", sort = "writ", price = true, show = "fullPrices", group = "buy",
       tip = "Cheapest writ on the AH. At the Auction House, click a price to search for it in Auctionator." },
-    { key = "item",   title = "Item",                   x = 828, width = 76,  justify = "CENTER", sort = "item", price = true,
+    { key = "item",   title = "Item",                   width = 76,  justify = "CENTER", sort = "item", price = true, show = "fullPrices", group = "buy",
       tip = "The requested items, all of them (count x cheapest). Click to search for the item." },
-    { key = "total",  title = "Writ + item",            x = 912, width = 76,  justify = "CENTER", sort = "total", price = true,
-      tip = "Writ and items together. Click to search for both at once." },
+    { key = "total",  title = "Writ + item",            width = 76,  justify = "CENTER", sort = "total", price = true, group = "buy",
+      tip = "Writ and items together. Click to search for both at once.",
+      -- With the full prices off it is the only price: "Price".
+      shortTitle = "Price", shortTip = "The writ and its items together. At the Auction House, click to search for both at once." },
 }
--- Separator lines with a group label right of them: "Have:" and "Buy:".
-local GROUPS = { { x = 552, label = "Have:" }, { x = 698, label = "Buy:" } }
+-- Separated areas: a line down the table, and a label right of it.
+local GROUPS = { have = { label = "Have:", room = 40 }, buy = { label = "Buy:", room = 46 } }
+local LEFT_X = 30          -- first column
+local GROUP_GAP = 6        -- before an area's separator line
+local RIGHT_ROOM = 28      -- right of the last column: the scroll bar
+for _, column in ipairs(COLUMNS) do column.baseWidth = column.width end
+
+local function ColumnShown(column)
+    return not column.show or ns.ColumnSetting(column.show)
+end
+
+-- Places the shown columns left to right and sets the window width
+-- (layoutWidth): as wide as the columns need, at least MIN_WIDTH. Sets
+-- column.x / column.width / column.shown and each area's separator x
+-- (GROUPS[g].x, nil when the area is hidden).
+local layoutWidth = WIDTH
+local function ComputeLayout()
+    for _, group in pairs(GROUPS) do group.x = nil end
+    local x, lastGroup = LEFT_X, nil
+    for _, column in ipairs(COLUMNS) do
+        column.shown = ColumnShown(column)
+        column.width = column.baseWidth
+        if column.shown then
+            if column.group and column.group ~= lastGroup then
+                x = x + GROUP_GAP
+                GROUPS[column.group].x = x
+                x = x + GROUPS[column.group].room
+            end
+            lastGroup = column.group or lastGroup
+            x = x + column.width + (column.price and 8 or 4)
+        end
+    end
+    -- The window fits the shown columns, but never below MIN_WIDTH; the
+    -- room up to that goes to the columns that grow.
+    local needed = x + RIGHT_ROOM
+    layoutWidth = math.max(MIN_WIDTH, math.min(WIDTH, needed))
+    local spare = math.max(0, layoutWidth - needed)
+    -- Second pass: grow, then place.
+    for _, column in ipairs(COLUMNS) do
+        if column.grow then column.width = column.baseWidth + math.floor(spare * column.grow) end
+    end
+    for _, group in pairs(GROUPS) do group.x = nil end
+    x, lastGroup = LEFT_X, nil
+    for _, column in ipairs(COLUMNS) do
+        if column.shown then
+            if column.group and column.group ~= lastGroup then
+                x = x + GROUP_GAP
+                GROUPS[column.group].x = x
+                x = x + GROUPS[column.group].room
+            end
+            lastGroup = column.group or lastGroup
+            column.x = x
+            x = x + column.width + (column.price and 8 or 4)
+        end
+    end
+end
+ComputeLayout() -- defaults until the saved settings are read (Layout() redoes it)
 local CHECK_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
 local BANK_MARK = "|cff66ccffB|r" -- in the bank (at your last bank visit)
 -- A small map (edges cropped), in front of each known turn-in.
@@ -48,6 +110,7 @@ local state = {
     profession = nil, -- nil = all
     zones = nil,      -- nil = all; else set of zone names ("Unknown" = turn-in not learned yet)
     ownedOnly = false,
+    hideDone = false, -- hide writs this character has turned in today
     bothOnAH = false, -- only writs whose writ and item were both on the AH in the last scan
     text = "",
     offset = 0,
@@ -56,6 +119,9 @@ local state = {
 local frame, rows, list, scrollBar, statusText, scanButton, lastScanText, professionButton, zoneButton, zonePopup, tierButtons
 local listButton
 local headerCheck
+local headers          -- column key -> header button
+local hideDoneCheck    -- "Hide done today"
+local Layout, ToggleColumnMenu -- defined further down (columns menu and placement)
 local ahButton
 
 function ns.WindowShown()
@@ -149,6 +215,7 @@ local function Matches(entry)
         local writs, items = OwnedCounts(entry)
         if writs == 0 and items == 0 then return false end
     end
+    if state.hideDone and ns.DoneToday(entry) then return false end
     if state.bothOnAH then
         local writOn, itemOn = ns.OnAHParts(entry)
         if not (writOn and itemOn) then return false end
@@ -183,6 +250,12 @@ local function SortValue(entry, key)
 end
 
 local function BuildList()
+    -- Sorted by a column that is now hidden: back to tier order.
+    for _, column in ipairs(COLUMNS) do
+        if column.sort == state.sort and not ColumnShown(column) then
+            state.sort, state.ascending = "tier", true
+        end
+    end
     list = {}
     for _, entry in ipairs(ns.writs) do
         if Matches(entry) then list[#list + 1] = entry end
@@ -243,7 +316,15 @@ local function DrawRow(row, entry)
     local tier = ns.Tier(entry)
     local r, g, b = unpack(ns.TierColor(tier))
     local done = ns.DoneToday(entry)
-    local dim = done and 0.5 or 1 -- done today: name dimmed, check under Done
+    -- Done today: the whole row is dimmed (the Done check stays bright).
+    local dim = 1
+    for key, cell in pairs(row.cells) do
+        -- Prices are dimmed with their button below, not twice.
+        if key ~= "writ" and key ~= "item" and key ~= "total" then
+            cell:SetAlpha((done and key ~= "done") and 0.45 or 1)
+        end
+    end
+    for _, button in ipairs(row.buy) do button:SetAlpha(done and 0.45 or 1) end
     -- How many the writ asks for goes with the item: "Mithril Bar x5".
     local count, known = ns.Count(entry)
     count = count or 1
@@ -319,7 +400,7 @@ local function LastScanText()
     -- Most prices older than today: say so (writ prices swing from day to day).
     local age = ns.TypicalPriceAge()
     if age and age >= 1 then
-        text = ("|cffffd100Prices are %d day%s old: scan again.|r  %s"):format(age, age == 1 and "" or "s", text)
+        text = ("|cffffd100Prices %d day%s old.|r  %s"):format(age, age == 1 and "" or "s", text)
     end
     return text
 end
@@ -523,6 +604,7 @@ local function CreateRow(parent, index)
     highlight:SetColorTexture(1, 0.82, 0, 0.12)
 
     row.cells = {}
+    row.slots = {}
     row.buy = {}
     for _, column in ipairs(COLUMNS) do
         local owner = row
@@ -642,6 +724,8 @@ local function CreateRow(parent, index)
         text:SetJustifyH(column.justify)
         text:SetWordWrap(false)
         row.cells[column.key] = text
+        -- What Layout() moves, resizes and hides for this column.
+        row.slots[column.key] = (owner ~= row) and owner or text
     end
 
     -- Shopping list box, left of the name.
@@ -814,6 +898,165 @@ local function ToggleZonePopup()
     end
 end
 
+-- Settings: which columns show, and Open map. One list, shown both in the
+-- column menu (right-click a column header) and in Options > AddOns.
+
+local SETTINGS = {
+    { key = "profession", label = "Profession column" },
+    { key = "have", label = "Have columns (writ, items)" },
+    { key = "fullPrices", label = "Full prices: writ, item, writ + item",
+      tip = "Off: one Price column with the writ and its items together; click it to search for both. "
+          .. "For when you buy through the shopping list anyway." },
+    { key = "openMap", label = "Open map on turn-in click",
+      tip = "On: clicking a turn-in opens the world map with a waypoint there (this closes the Auction House "
+          .. "if it is open). Off: it only sets the waypoint." },
+}
+
+local settingChecks = {} -- every settings checkbox (menu and Options), kept in sync
+
+local function SettingValue(key)
+    if key == "openMap" then return ns.OpenMapOnClick() end
+    return ns.ColumnSetting(key)
+end
+
+local function RefreshSettingChecks()
+    for _, check in ipairs(settingChecks) do check:SetChecked(SettingValue(check.settingKey)) end
+end
+
+local function SetSetting(key, on)
+    if key == "openMap" then
+        ns.SetOpenMapOnClick(on)
+    else
+        ns.SetColumnSetting(key, on)
+        if frame then
+            Layout()
+            ns.RefreshWindow()
+        end
+    end
+    RefreshSettingChecks()
+end
+
+-- A checkbox per setting, stacked below `anchor` (offset x, y). Returns the last.
+local function AddSettingChecks(parent, anchor, x, y, clickWidth)
+    local previous
+    for _, setting in ipairs(SETTINGS) do
+        local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+        check:SetSize(22, 22)
+        if previous then
+            check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -2)
+        else
+            check:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, y)
+        end
+        local label = check:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+        label:SetText(setting.label)
+        check:SetHitRectInsets(0, -clickWidth, 0, 0) -- the label clicks too
+        check.settingKey = setting.key
+        check:SetScript("OnClick", function(self) SetSetting(setting.key, self:GetChecked()) end)
+        if setting.tip then SetSimpleTooltip(check, setting.label, setting.tip) end
+        check:SetChecked(SettingValue(setting.key))
+        settingChecks[#settingChecks + 1] = check
+        previous = check
+    end
+    return previous
+end
+
+-- The settings menu: opens under the right-clicked header, or under the cog
+-- (rightAligned: its right edge under the cog, so it stays over the window).
+local columnMenu
+ToggleColumnMenu = function(anchor, rightAligned)
+    if columnMenu and columnMenu:IsShown() then
+        columnMenu:Hide()
+        return
+    end
+    if not columnMenu then
+        columnMenu = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+        columnMenu:SetBackdrop({
+            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true, tileSize = 16, edgeSize = 16,
+            insets = { left = 4, right = 4, top = 4, bottom = 4 },
+        })
+        columnMenu:SetBackdropColor(0, 0, 0, 0.95)
+        columnMenu:SetSize(270, 40 + #SETTINGS * 24)
+        columnMenu:SetFrameLevel(frame:GetFrameLevel() + 20)
+        columnMenu:SetClampedToScreen(true)
+        columnMenu:EnableMouse(true) -- clicks do not fall through to the rows
+        local title = columnMenu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -10)
+        title:SetText("Settings")
+        local close = CreateFrame("Button", nil, columnMenu, "UIPanelCloseButton")
+        close:SetSize(22, 22)
+        close:SetPoint("TOPRIGHT", -3, -3)
+        AddSettingChecks(columnMenu, title, -4, -6, 220)
+    end
+    RefreshSettingChecks()
+    columnMenu:ClearAllPoints()
+    if rightAligned then
+        columnMenu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
+    else
+        columnMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+    end
+    columnMenu:Show()
+end
+
+-- Places headers, cells and the area separators for the column settings.
+Layout = function()
+    if not frame then return end
+    ComputeLayout()
+    frame:SetWidth(layoutWidth)
+    for _, row in ipairs(rows) do row:SetWidth(layoutWidth - 40) end
+    -- No Profession column, no Profession button (and no hidden filter on it).
+    local showProfession = ns.ColumnSetting("profession")
+    professionButton:SetShown(showProfession)
+    if not showProfession and state.profession then
+        state.profession = nil
+        state.offset = 0
+        RefreshTierButtons()
+    end
+    zoneButton:ClearAllPoints()
+    if showProfession then
+        zoneButton:SetPoint("LEFT", professionButton, "RIGHT", 8, 0)
+    else
+        zoneButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -58)
+    end
+    local short = not ns.ColumnSetting("fullPrices")
+    for _, column in ipairs(COLUMNS) do
+        local header = headers[column.key]
+        header:SetShown(column.shown)
+        if column.shown then
+            header:ClearAllPoints()
+            header:SetPoint("TOPLEFT", frame, "TOPLEFT", column.x, HEADER_Y)
+            header:SetWidth(column.width)
+            header.text:SetText(short and column.shortTitle or column.title)
+        end
+        for _, row in ipairs(rows) do
+            local slot, text = row.slots[column.key], row.cells[column.key]
+            slot:SetShown(column.shown)
+            if column.shown then
+                slot:ClearAllPoints()
+                slot:SetPoint("LEFT", row, "LEFT", column.x - 8, 0)
+                if not column.price then -- price boxes keep their size
+                    if slot ~= text then slot:SetWidth(column.width) end
+                    text:SetWidth(column.width)
+                end
+            end
+        end
+    end
+    for _, group in pairs(GROUPS) do
+        local shown = group.x ~= nil
+        group.separator:SetShown(shown)
+        group.labelText:SetShown(shown)
+        if shown then
+            group.separator:ClearAllPoints()
+            group.separator:SetPoint("TOPLEFT", frame, "TOPLEFT", group.x, HEADER_Y + 2)
+            group.separator:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", group.x, HEADER_Y - 18 - VISIBLE_ROWS * ROW_HEIGHT)
+            group.labelText:ClearAllPoints()
+            group.labelText:SetPoint("LEFT", frame, "TOPLEFT", group.x + 8, HEADER_Y - 8)
+        end
+    end
+end
+
 local function CreateWindow()
     local ok, created = pcall(CreateFrame, "Frame", "WritsLedgerFrame", UIParent, "BasicFrameTemplateWithInset")
     if ok and created then
@@ -838,7 +1081,7 @@ local function CreateWindow()
     background:SetPoint("TOPLEFT", 2, -2)
     background:SetPoint("BOTTOMRIGHT", -2, 2)
     background:SetColorTexture(0, 0, 0, 0.95)
-    frame:SetSize(WIDTH, -HEADER_Y + 18 + VISIBLE_ROWS * ROW_HEIGHT + 34)
+    frame:SetSize(WIDTH, -HEADER_Y + 18 + VISIBLE_ROWS * ROW_HEIGHT + 48) -- two lines at the bottom
     frame:SetScale(ns.WindowScale())
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("HIGH")
@@ -863,7 +1106,7 @@ local function CreateWindow()
     -- tier, and the tier sets the reputation it gives.
     local tierLegend = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     tierLegend:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -36)
-    tierLegend:SetText("Writ tier (rep per turn-in):")
+    tierLegend:SetText("Tier (rep per turn-in):")
     x = x + tierLegend:GetStringWidth() + 8
     -- No Apprentice or Unknown box: no writ has those tiers, so they filtered
     -- nothing. Such writs still show (state.tiers keeps them on).
@@ -919,18 +1162,18 @@ local function CreateWindow()
 
     professionButton = CycleButton("Profession", Professions,
         function() return state.profession end, function(value) state.profession = value end)
-    professionButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -56)
+    professionButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -58) -- row 2: pickers (shown with its column)
     SetSimpleTooltip(professionButton, "Profession", "Left-click: next profession. Right-click: previous.")
 
     zoneButton = CreateButton(frame, "Zones: All", 180, ToggleZonePopup)
-    zoneButton:SetPoint("LEFT", professionButton, "RIGHT", 8, 0)
+    -- Placed by Layout(): right of Profession, or first when Profession is hidden.
     SetSimpleTooltip(zoneButton, "Turn-in zones",
         "Pick the zones to show, grouped by continent; a continent's box ticks all its zones. "
         .. "Not learned yet: writs whose turn-in is unknown (accept that writ once).")
 
     local owned = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     owned:SetSize(22, 22)
-    owned:SetPoint("LEFT", zoneButton, "RIGHT", 12, 0)
+    owned:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -82) -- row 3: the filter checkboxes
     local ownedLabel = owned:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     ownedLabel:SetPoint("LEFT", owned, "RIGHT", 0, 0)
     ownedLabel:SetText("Only what I have")
@@ -943,7 +1186,7 @@ local function CreateWindow()
     local search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     search:SetSize(150, 20)
     search:SetAutoFocus(false)
-    search:SetPoint("LEFT", ownedLabel, "RIGHT", 16, 0)
+    search:SetPoint("LEFT", zoneButton, "RIGHT", 14, 0)
     local searchHint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     searchHint:SetPoint("LEFT", 2, 0)
     searchHint:SetText("Search")
@@ -960,8 +1203,7 @@ local function CreateWindow()
 
     local bothOnAH = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     bothOnAH:SetSize(22, 22)
-    -- Top row, after the tier boxes: the row below is full (Open map sits right of Search).
-    bothOnAH:SetPoint("LEFT", frame, "TOPLEFT", x + 16, -42)
+    bothOnAH:SetPoint("LEFT", ownedLabel, "RIGHT", 18, 0)
     local bothOnAHLabel = bothOnAH:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     bothOnAHLabel:SetPoint("LEFT", bothOnAH, "RIGHT", 0, 0)
     bothOnAHLabel:SetText("Only both on AH")
@@ -994,30 +1236,44 @@ local function CreateWindow()
     lastScanText:SetJustifyH("RIGHT")
 
     -- Column headers -------------------------------------------------------------
+    -- Left-click sorts; right-click opens the column menu. Placed by Layout().
+    headers = {}
     for _, column in ipairs(COLUMNS) do
         local header = CreateFrame("Button", nil, frame)
         header:SetSize(column.width, 16)
-        header:SetPoint("TOPLEFT", frame, "TOPLEFT", column.x, HEADER_Y)
+        header:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         local text = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         text:SetAllPoints()
         text:SetJustifyH(column.justify)
-        text:SetText(column.title)
-        if column.sort then
-            header:SetScript("OnClick", function()
-                if state.sort == column.sort then
-                    state.ascending = not state.ascending
-                else
-                    state.sort, state.ascending = column.sort, true
-                end
-                ns.RefreshWindow()
-            end)
-            local highlight = header:CreateTexture(nil, "HIGHLIGHT")
-            highlight:SetAllPoints()
-            highlight:SetColorTexture(1, 1, 1, 0.08)
-        end
-        if column.tip then
-            SetSimpleTooltip(header, column.title, column.tip .. (column.sort and " Click to sort." or ""))
-        end
+        header.text = text
+        header:SetScript("OnClick", function(self, mouseButton)
+            if mouseButton == "RightButton" then
+                ToggleColumnMenu(self)
+                return
+            end
+            if not column.sort then return end
+            if state.sort == column.sort then
+                state.ascending = not state.ascending
+            else
+                state.sort, state.ascending = column.sort, true
+            end
+            ns.RefreshWindow()
+        end)
+        local highlight = header:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints()
+        highlight:SetColorTexture(1, 1, 1, 0.08)
+        header:SetScript("OnEnter", function(self)
+            local short = column.shortTitle and not ns.ColumnSetting("fullPrices")
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(short and column.shortTitle or column.title)
+            local tip = short and column.shortTip or column.tip
+            if tip then GameTooltip:AddLine(tip, 1, 1, 1, true) end
+            GameTooltip:AddLine((column.sort and "Click to sort. " or "") .. "Right-click: choose the columns.",
+                0.6, 0.6, 0.6, true)
+            GameTooltip:Show()
+        end)
+        header:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        headers[column.key] = header
     end
     -- Header box: puts every writ shown (after the filters) on the shopping list,
     -- or takes them all off when they are all on it already.
@@ -1044,15 +1300,14 @@ local function CreateWindow()
 
     -- The have and buy areas: a separator line down the table, and the
     -- group's label ("Have:", "Buy:") in the header right of it.
-    for _, group in ipairs(GROUPS) do
+    -- Placed (or hidden with their columns) by Layout().
+    for _, group in pairs(GROUPS) do
         local separator = frame:CreateTexture(nil, "ARTWORK")
         separator:SetColorTexture(1, 0.82, 0, 0.35)
         separator:SetWidth(1)
-        separator:SetPoint("TOPLEFT", frame, "TOPLEFT", group.x, HEADER_Y + 2)
-        separator:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", group.x, HEADER_Y - 18 - VISIBLE_ROWS * ROW_HEIGHT)
         local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        label:SetPoint("LEFT", frame, "TOPLEFT", group.x + 8, HEADER_Y - 8)
         label:SetText(group.label)
+        group.separator, group.labelText = separator, label
     end
 
     -- Rows ------------------------------------------------------------------------
@@ -1080,32 +1335,35 @@ local function CreateWindow()
         end
     end)
 
-    local openMap = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-    openMap:SetSize(22, 22)
-    openMap:SetPoint("LEFT", search, "RIGHT", 16, 0)
-    local openMapLabel = openMap:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    openMapLabel:SetPoint("LEFT", openMap, "RIGHT", 0, 0)
-    openMapLabel:SetText("Open map on turn-in click")
-    openMap:SetScript("OnClick", function(self)
-        ns.SetOpenMapOnClick(self:GetChecked())
+    -- "Open map on turn-in click" lives in the column menu and Options now.
+    hideDoneCheck = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    hideDoneCheck:SetSize(22, 22)
+    hideDoneCheck:SetPoint("LEFT", bothOnAHLabel, "RIGHT", 18, 0)
+    local hideDoneLabel = hideDoneCheck:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hideDoneLabel:SetPoint("LEFT", hideDoneCheck, "RIGHT", 0, 0)
+    hideDoneLabel:SetText("Hide done today")
+    hideDoneCheck:SetScript("OnClick", function(self)
+        state.hideDone = self:GetChecked() and true or false
+        state.offset = 0
+        ns.RefreshWindow()
     end)
-    SetSimpleTooltip(openMap, "Open map on turn-in click",
-        "On: clicking a turn-in opens the world map with a waypoint there (this closes the Auction House if it is open). "
-        .. "Off: it only sets the waypoint.")
+    SetSimpleTooltip(hideDoneCheck, "Hide done today",
+        "Hides the writs this character has already turned in today (a check in the Done column). "
+        .. "They come back after the daily reset.")
 
     listButton = CreateButton(frame, "Shopping list (0)", 130, function()
         if ns.ToggleShoppingList then ns.ToggleShoppingList() end
     end)
-    listButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -56)
+    listButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -58)
     SetSimpleTooltip(listButton, "Shopping list",
         "Shows or hides the shopping list. Tick the box at the start of a row to add a writ.")
 
     statusText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    statusText:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 12)
+    statusText:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 26)
     statusText:SetJustifyH("LEFT")
 
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 12)
+    hint:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 10) -- own line: fits a narrow window
     hint:SetText("Click a price to buy it (at the AH), a turn-in for the map, a row to pin it. Shift-click links the writ.")
 
     -- Prices change as Auctionator scans; refresh now and then while shown.
@@ -1144,9 +1402,20 @@ local function CreateWindow()
     SizeButton("A+", ns.SCALE_STEP, -30, "Bigger text")
     SizeButton("A-", -ns.SCALE_STEP, -56, "Smaller text")
 
+    -- Cog, left of A- / A+: the settings menu (same as right-clicking a header).
+    local cog = CreateFrame("Button", nil, frame)
+    cog:SetSize(16, 16)
+    cog:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -84, -4)
+    cog:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+    cog:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
+    cog:SetScript("OnClick", function(self) ToggleColumnMenu(self, true) end)
+    SetSimpleTooltip(cog, "Settings",
+        "Which columns to show, and whether a turn-in click opens the map. Also: right-click a column "
+        .. "header, or Options > AddOns > Writs Ledger.", "ANCHOR_BOTTOM")
+
     frame:SetScript("OnShow", function()
         frame:SetScale(ns.WindowScale())
-        openMap:SetChecked(ns.OpenMapOnClick())
+        Layout() -- the column settings may have changed (or were just loaded)
         RefreshTierButtons()
         ns.RefreshWindow()
     end)
@@ -1222,10 +1491,23 @@ local function CreateSettingsPanel()
     note:SetText("Scales the whole writ table, so bigger text still fits its columns. "
         .. "Also: the A- / A+ buttons in the window's title bar, or /wledger size 80-150.")
 
+    -- The same settings as the column menu (right-click a column header).
+    local columnsTitle = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    columnsTitle:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -24)
+    columnsTitle:SetText("Columns and clicks")
+    local last = AddSettingChecks(panel, columnsTitle, -4, -8, 260)
+    local columnsNote = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    columnsNote:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 4, -8)
+    columnsNote:SetWidth(420)
+    columnsNote:SetJustifyH("LEFT")
+    columnsNote:SetText("Also in the table: right-click any column header. With columns hidden the window "
+        .. "narrows to fit (down to 800 px); without the Profession column, the Profession button goes too.")
+
     panel:SetScript("OnShow", function()
         local percent = ns.WindowScale() * 100
         ShowValue(percent)
         slider:SetValue(percent)
+        RefreshSettingChecks()
     end)
     settingsSlider = slider
 
