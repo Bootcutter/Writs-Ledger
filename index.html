@@ -220,6 +220,9 @@ h3 { font-size: 20px; margin: 0 0 8px; line-height: 1.3; }
 .pricebox { margin-top: 12px; font-size: 13px; color: #fff; min-height: 40px; }
 .pricebox .p { color: var(--gold); }
 .pricebox .u { color: #8f8574; }
+.bn-row { display: flex; gap: 6px; margin-top: 8px; }
+.bn-row .bn { flex: 1; margin-top: 0; }
+.skip-btn { width: 58px; display: grid; place-items: center; height: 38px; border-radius: 8px; background: linear-gradient(180deg, #a3171a, #6d0d0f); border: 1px solid #8f7232; color: #ffd86b; font-weight: 700; font-size: 13px; }
 .bn { position: relative; margin-top: 8px; height: 38px; border-radius: 8px; background: linear-gradient(180deg, #a3171a, #6d0d0f); border: 1px solid #c8a24a; color: #ffd86b; font-weight: 800; font-size: 14px; overflow: hidden; }
 .bn span { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; animation: cycle 9s infinite; }
 .bn span:nth-child(1) { animation-delay: 0s; }
@@ -343,7 +346,7 @@ footer .wrap { display: grid; gap: 10px; }
       <ul class="ticks">
         <li><strong>Zone filter grouped by continent.</strong> The Zones button lists every turn-in zone in Kalimdor and the Eastern Kingdoms with how many writs each has. Tick a continent to take all its zones at once.</li>
         <li><strong>130 of 150 turn-in points built in,</strong> with zone and coordinates. The others are learned automatically the first time you accept that writ, and saved for every character on your account.</li>
-        <li><strong>One-click waypoints.</strong> Click a turn-in and the world map opens with a waypoint on the NPC. Prefer to stay at the Auction House? Untick "Open map on turn-in click" and it only sets the waypoint.</li>
+        <li><strong>One-click waypoints.</strong> Click a turn-in and the world map opens with a waypoint on the NPC. Prefer to stay at the Auction House? Turn off "Open map on turn-in click" under the cog and it only sets the waypoint.</li>
         <li><strong>The tooltip names the NPC,</strong> and tells you whether the point is confirmed from your own quest log (white) or comes from the built-in data (pale).</li>
       </ul>
     </div>
@@ -377,7 +380,9 @@ footer .wrap { display: grid; gap: 10px; }
       <p class="section-lede">Tick the writs you want to do. The list collects each writ and the items it asks for, and sits right beside the Auction House window.</p>
       <ul class="ticks">
         <li><strong>Buy next: one button, click after click.</strong> It searches for the next missing item, then offers the cheapest listing that isn't yours. Its label always says what the next click does: <em>Find</em>, <em>Buy</em>, or for stackable items <em>Confirm</em> at the exact price the server quoted.</li>
-        <li><strong>A price check before every purchase.</strong> A box above the button shows the item, its price and Auctionator's usual price, in red when it's over 1.5&times; that. A new price must be on screen for a second before the button takes a click, so a double-click can never buy by accident.</li>
+        <li><strong>A price check before every purchase.</strong> A box above the button shows the item, its price and Auctionator's usual price, in red when it's over 1.5&times; that. A new price shows with the button greyed for a moment before it takes a click, so a double-click can never buy by accident.</li>
+        <li><strong>Exactly the right item, every time.</strong> Buy next only takes the exact item on your list: "Wild Leather Helmet" never buys "Wild Leather Helmet of Agility". The name is checked on the search, on every listing and once more right before paying; if anything doesn't match, nothing is bought.</li>
+        <li><strong>Skip what you don't want.</strong> Too expensive right now? The small Skip button moves on to the next item, and "Retry skipped" brings it back at the end.</li>
         <li><strong>Lines tick off as you buy,</strong> even though Forever sends purchases by mail: they count right away and show "in the mail" until they arrive. Turned-in writs leave the list by themselves.</li>
         <li><strong>Your bank counts.</strong> Writs Ledger remembers what's in your bank from your last visit, so the list never buys what you already own.</li>
         <li><strong>Save it to Auctionator.</strong> "To Auctionator" stores the whole list, with quantities, as an Auctionator shopping list you can reuse on any character.</li>
@@ -391,7 +396,7 @@ footer .wrap { display: grid; gap: 10px; }
       <div class="sl d"><span class="n">&nbsp;&nbsp;&nbsp;&nbsp;Fire Goggles</span><span class="c"><span class="m">(1 mail)</span>1/1</span></div>
       <div class="sl"><span class="n">&nbsp;&nbsp;&nbsp;&nbsp;Crafted Solid Shot</span><span class="c">120/200</span></div>
       <div class="pricebox">Mithril Spurs<br><span class="p">9g 80s</span> <span class="u">(usually 10g 20s)</span></div>
-      <div class="bn" role="img" aria-label="The Buy next button cycles through Find, Buy and Confirm"><span>Find: Mithril Spurs</span><span>Buy &ndash; 9g 80s</span><span>Confirm &ndash; 64s</span></div>
+      <div class="bn-row"><div class="bn" role="img" aria-label="The Buy next button cycles through Find, Buy and Confirm"><span>Find: Mithril Spurs</span><span>Buy &ndash; 9g 80s</span><span>Confirm &ndash; 64s</span></div><div class="skip-btn">Skip</div></div>
       <div class="small-btns"><div>Search all</div><div>To Auctionator</div><div>Clear</div></div>
     </div>
   </div>
@@ -415,7 +420,10 @@ footer .wrap { display: grid; gap: 10px; }
       <div class="card"><h3>Prices from Auctionator</h3><p>Read from Auctionator's saved scan, so the table works anywhere in the world. Prices older than today are grey with their age in days.</p></div>
       <div class="card"><h3>Spot what's not listed</h3><p>A writ or item that wasn't on the Auction House in the last scan gets a red price and a red-tinted line. Tick "Only both on AH" to hide them.</p></div>
       <div class="card"><h3>Click a price to buy</h3><p>At the Auction House each price is a button: writ, item, or both, opening an exact search in Auctionator's Shopping tab.</p></div>
-      <div class="card"><h3>What you have</h3><p>Have columns show whether you carry the writ, how many of its items you have (2/5), what's in your bank (B) and which writs this character finished today.</p></div>
+      <div class="card"><h3>What you have</h3><p>Have columns show whether you carry the writ and how many of its items you have (2/5), bank included (B), so you never buy what you already own.</p></div>
+      <div class="card"><h3>Done today, out of the way</h3><p>A Done check right after the name dims the whole row of every writ this character turned in today. Tick "Hide done today" to clear them away until the reset.</p></div>
+      <div class="card"><h3>Choose your columns</h3><p>Click the cog to hide Profession, the Have columns or the full price breakdown. Short mode shows one Price per writ, and the window narrows to fit.</p></div>
+      <div class="card"><h3>Your settings, everywhere</h3><p>Column choices and window size are saved for your whole account; right-click any column header or use Options &gt; AddOns for the same settings.</p></div>
       <div class="card"><h3>Full scan from the table</h3><p>Start Auctionator's full scan with one button and watch its progress. Buying pauses while it runs, so nothing cuts the scan short.</p></div>
       <div class="card"><h3>Writ tooltips everywhere</h3><p>Hover a writ in your bags, the Auction House or a chat link for its tier, reputation, turn-in and cost. Items your writs need are marked "Writ item" so you don't sell them.</p></div>
     </div>
