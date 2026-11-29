@@ -143,9 +143,13 @@ local function Find()
     end)
 end
 
+-- Names below are in our spelling (ns.CanonicalName): the game may write an
+-- item with other capitals ("Pearl-handled" / "Pearl-Handled"), which is the
+-- same item. Different words ("... of Agility") stay different names.
 local function KeyName(itemKey)
     local ok, info = Call(AH and AH.GetItemKeyInfo, itemKey)
-    return ok and type(info) == "table" and Plain(info.itemName) or nil, info
+    local name = ok and type(info) == "table" and Plain(info.itemName) or nil
+    return ns.CanonicalName(name), info
 end
 
 -- EXACT ITEM ONLY. Random-suffix items ("Wild Leather Helmet of Agility")
@@ -159,7 +163,7 @@ end
 
 local function NameFromLink(link)
     link = Plain(link)
-    return type(link) == "string" and link:match("|h%[(.-)%]|h") or nil
+    return ns.CanonicalName(type(link) == "string" and link:match("|h%[(.-)%]|h") or nil)
 end
 
 -- Browse results: find the exact item and search its listings.

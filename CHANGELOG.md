@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- **Fixed: Buy next said "Not on AH" for items the game spells with other capitals** than the addon, such as Pearl-handled Dagger (the addon had "Pearl-Handled"). Names now match regardless of capitals everywhere a name comes from the game: Buy next, your bags and bank (the Have column and the shopping list), purchases ticking off, the quest log and writ tooltips. Only capitals are ignored: "Wild Leather Helmet of Agility" is still never taken for "Wild Leather Helmet".
+- A writ saved earlier under the game's spelling is merged into the addon's own entry, so it no longer shows twice.
+
 ## 0.5.0
 
 - **Fixed: Buy next could buy a random-suffix version of an item.** "Wild Leather Helmet" on the list bought "Wild Leather Helmet of Agility", because both share an item ID. Buy next now only takes the exact item: the full name must match and the listing must have no suffix, checked on the search, on every listing, and once more on the auction itself right before paying. If anything does not match exactly (or cannot be read), nothing is bought and chat says why.

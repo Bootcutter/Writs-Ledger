@@ -45,13 +45,28 @@ ns.ahOpen = false
 
 local seedIDs = {}   -- name -> item ID, from the seed data
 
+-- Names can differ from the game's only in capitals (the data says
+-- "Pearl-Handled Dagger", the game "Pearl-handled Dagger"). Everything that
+-- reads a name from the game (bags, bank, purchases, quest log, AH) maps it
+-- to our spelling with ns.CanonicalName, so lookups, saved data and the
+-- shopping list all use one name. Only capitals are ignored: "X of Agility"
+-- is still a different name from "X".
+local byLower = {} -- lower-case name -> our spelling (requested items and writ names)
+
+function ns.CanonicalName(name)
+    if type(name) ~= "string" then return name end
+    return byLower[name:lower()] or name
+end
+
 -- `seed` is a Data.lua entry, or just { item = name } for a writ learned in-game.
 local function AddWrit(seed)
     if type(seed) == "string" then seed = { item = seed } end
-    local existing = ns.writsByItem[seed.item]
+    local existing = ns.writsByItem[seed.item] or ns.writsByItem[ns.CanonicalName(seed.item)]
     if existing then return existing end
     ns.writs[#ns.writs + 1] = seed
     ns.writsByItem[seed.item] = seed
+    byLower[seed.item:lower()] = seed.item
+    byLower[(ns.WRIT_PREFIX .. seed.item):lower()] = ns.WRIT_PREFIX .. seed.item
     if seed.writID then seedIDs[ns.WRIT_PREFIX .. seed.item] = seed.writID end
     if seed.itemID then seedIDs[seed.item] = seed.itemID end
     return seed
@@ -68,6 +83,27 @@ function ns.InitializeDatabase()
     -- and any AH search counted as a scan; now it is kept per price database.
     db.lastScan = nil
     for _, seed in ipairs(ns.SeedWrits or {}) do AddWrit(seed) end
+    -- Before 0.5.0 a writ seen in-game with other capitals than ours
+    -- ("Pearl-handled Dagger") was saved as a separate writ: merge what was
+    -- learned under that spelling into ours.
+    local renamed = {}
+    for item in pairs(db.writs) do
+        local canonical = ns.CanonicalName(item)
+        if canonical ~= item then renamed[item] = canonical end
+    end
+    for item, canonical in pairs(renamed) do
+        local from, into = db.writs[item], db.writs[canonical]
+        if type(from) == "table" then
+            if type(into) ~= "table" then
+                db.writs[canonical] = from
+            else
+                for key, value in pairs(from) do
+                    if into[key] == nil then into[key] = value end
+                end
+            end
+        end
+        db.writs[item] = nil
+    end
     -- Writs learned in-game that the seed list does not have.
     for item in pairs(db.writs) do AddWrit(item) end
     ns.DropRouteTurnIns()

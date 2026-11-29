@@ -16,6 +16,7 @@ local function EntryForItemID(itemID)
         if ok and not IsSecret(value) then name = value end
     end
     if type(name) == "string" then
+        name = ns.CanonicalName(name) -- the game's capitals may differ from ours
         if name:sub(1, #ns.WRIT_PREFIX) ~= ns.WRIT_PREFIX then
             local entry = ns.writsByItem[name]
             if entry then return entry, false end

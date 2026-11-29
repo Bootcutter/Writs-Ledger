@@ -77,6 +77,7 @@ local knownIDs, knownCount = {}, -1
 -- name if it is a writ.
 local function Consider(name, itemID)
     if type(name) ~= "string" or type(itemID) ~= "number" then return end
+    name = ns.CanonicalName(name) -- our spelling (the game's may differ in capitals)
     if name:sub(1, #PREFIX) == PREFIX then
         local item = name:sub(#PREFIX + 1)
         if not ns.writsByItem[item] then
@@ -150,7 +151,7 @@ local function ScanBags()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
                 local link = info.hyperlink
-                local name = NameFromLink(link)
+                local name = ns.CanonicalName(NameFromLink(link))
                 local id = Plain(info.itemID) or IDFromLink(link)
                 if name and id then
                     Consider(name, id)
@@ -181,11 +182,13 @@ local recentBuys = {} -- name -> list of unmatched reports { t, n, via }, oldest
 -- Is this name a writ or a requested item?
 local function Tracked(name)
     if type(name) ~= "string" then return false end
+    name = ns.CanonicalName(name)
     if name:sub(1, #PREFIX) == PREFIX then return ns.writsByItem[name:sub(#PREFIX + 1)] ~= nil end
     return ns.writsByItem[name] ~= nil
 end
 
 local function RecordPurchase(name, count, via)
+    name = ns.CanonicalName(name)
     if not Tracked(name) or type(count) ~= "number" or count < 1 then return end
     local now = GetTime()
     local reports = recentBuys[name] or {}
@@ -251,7 +254,7 @@ local function ScanBank()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
                 local link = info.hyperlink
-                local name = NameFromLink(link)
+                local name = ns.CanonicalName(NameFromLink(link))
                 local id = Plain(info.itemID) or IDFromLink(link)
                 if name and id then Consider(name, id) end
                 if Tracked(name) then
@@ -405,7 +408,7 @@ end
 -- Quest window: count ------------------------------------------------------------
 
 local function LearnFromQuestDetail()
-    local title = GetTitleText and Plain(GetTitleText())
+    local title = ns.CanonicalName(GetTitleText and Plain(GetTitleText()))
     if type(title) ~= "string" or title:sub(1, #PREFIX) ~= PREFIX then return end
     local item = title:sub(#PREFIX + 1)
     ns.AddWrit(item)
@@ -499,6 +502,7 @@ end
 local function LearnTurnIns()
     local active = {} -- writs in the quest log now (accepting a writ uses up the item)
     ForEachQuest(function(title, questID)
+        title = ns.CanonicalName(title)
         if type(title) ~= "string" or title:sub(1, #PREFIX) ~= PREFIX or type(questID) ~= "number" then return end
         local item = title:sub(#PREFIX + 1)
         active[item] = true
@@ -593,7 +597,7 @@ local function OnQuestTurnedIn(questID)
     local entry = ns.EntryForQuest(questID)
     if not entry and type(questID) == "number" and C_QuestLog and C_QuestLog.GetTitleForQuestID then
         local ok, title = pcall(C_QuestLog.GetTitleForQuestID, questID)
-        title = ok and Plain(title)
+        title = ns.CanonicalName(ok and Plain(title))
         if type(title) == "string" and title:sub(1, #PREFIX) == PREFIX then
             entry = ns.writsByItem[title:sub(#PREFIX + 1)]
         end
