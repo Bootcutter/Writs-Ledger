@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- **Fixed: an item whose plain version was not on the Auction House still showed a price** (no red), when only random-enchant versions were listed, e.g. "Wild Leather Helmet of Agility" for Wild Leather Helmet. Auctionator keeps one price per item, mixing those versions together. Writs Ledger now notes which requested items come in "of ..." versions and, for those, keeps the plain one's own lowest price from the Auction House's results (any search, including Auctionator's full scan). If the plain one was not in the last scan, its price is red and the line is tinted, like any missing item. The row tooltip says when an item also comes in such versions. All other items still use Auctionator's prices.
+- The table's filters and sort order are now kept between sessions (account-wide): the tier boxes, Profession, Zones, "Only what I have", "Only both on AH", "Hide done today" and the column you sorted by. The search text still starts empty.
+
 ## 0.5.1
 
 - **Fixed: Buy next said "Not on AH" for items the game spells with other capitals** than the addon, such as Pearl-handled Dagger (the addon had "Pearl-Handled"). Names now match regardless of capitals everywhere a name comes from the game: Buy next, your bags and bank (the Have column and the shopping list), purchases ticking off, the quest log and writ tooltips. Only capitals are ignored: "Wild Leather Helmet of Agility" is still never taken for "Wild Leather Helmet".

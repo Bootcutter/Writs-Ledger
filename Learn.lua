@@ -401,7 +401,15 @@ local function ScanBrowseResults(added)
         results = all
     end
     for _, result in ipairs(results) do
-        ConsiderID(result.itemKey and result.itemKey.itemID)
+        local key = result.itemKey
+        local id = key and Plain(key.itemID)
+        ConsiderID(id)
+        -- Requested items: note random-suffix versions ("... of Agility") and
+        -- the plain version's own lowest price (Auctionator mixes them: it
+        -- keeps one price per item ID). Writs never have suffixes.
+        if type(id) == "number" and (id < WRIT_ID_MIN or id > WRIT_ID_MAX) and Interesting(id) then
+            ns.RecordBrowseKey(id, Plain(key.itemSuffix) or 0, Plain(result.minPrice))
+        end
     end
 end
 

@@ -132,7 +132,10 @@ local function Find()
         return
     end
     local itemID = ns.ItemID(name)
-    target = { name = name, itemID = itemID, quantity = quantity, usual = ns.Price(itemID) }
+    -- "Usually": for items with random-suffix versions, the plain one's own price.
+    local usual
+    if itemID and ns.HasSuffixVersions(itemID) then usual = ns.PlainPrice(itemID) else usual = ns.Price(itemID) end
+    target = { name = name, itemID = itemID, quantity = quantity, usual = usual }
     SetPhase("browsing")
     Timeout("no answer from the AH")
     Send(function()

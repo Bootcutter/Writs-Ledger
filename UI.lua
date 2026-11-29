@@ -249,6 +249,42 @@ local function SortValue(entry, key)
     if key == "total" then return total end
 end
 
+-- Filters and sort order between sessions (not the search text).
+local FILTER_FLAGS = { "ownedOnly", "bothOnAH", "hideDone", "ascending" }
+
+local function CopySet(set)
+    if type(set) ~= "table" then return nil end
+    local copy = {}
+    for key, value in pairs(set) do copy[key] = value end
+    return copy
+end
+
+local function LoadFilters()
+    local saved = ns.SavedFilters()
+    if not saved then return end
+    for _, flag in ipairs(FILTER_FLAGS) do
+        if type(saved[flag]) == "boolean" then state[flag] = saved[flag] end
+    end
+    if type(saved.tiers) == "table" then
+        for tier, on in pairs(saved.tiers) do
+            if state.tiers[tier] ~= nil then state.tiers[tier] = on == true end
+        end
+    end
+    if type(saved.profession) == "string" then state.profession = saved.profession end
+    state.zones = CopySet(saved.zones) -- nil = all zones
+    if type(saved.sort) == "string" then state.sort = saved.sort end
+end
+
+local function SaveFilters()
+    local saved = ns.SavedFilters()
+    if not saved then return end
+    for _, flag in ipairs(FILTER_FLAGS) do saved[flag] = state[flag] end
+    saved.tiers = CopySet(state.tiers)
+    saved.profession = state.profession
+    saved.zones = CopySet(state.zones)
+    saved.sort = state.sort
+end
+
 local function BuildList()
     -- Sorted by a column that is now hidden: back to tier order.
     for _, column in ipairs(COLUMNS) do
@@ -256,6 +292,7 @@ local function BuildList()
             state.sort, state.ascending = "tier", true
         end
     end
+    SaveFilters() -- every rebuild follows a change (or a refresh): keep them current
     list = {}
     for _, entry in ipairs(ns.writs) do
         if Matches(entry) then list[#list + 1] = entry end
@@ -541,6 +578,11 @@ local function ShowRowTooltip(row, click)
     GameTooltip:AddDoubleLine("Item" .. (known and count > 1 and (" x" .. count) or ""),
         ns.FormatMoney(itemPrice) .. AgeLine(itemAge), 1, 1, 1, 1, 1, 1)
     local writOn, itemOn = ns.OnAH(writPrice, writAge), ns.OnAH(itemPrice, itemAge)
+    local itemID = ns.ItemID(entry.item)
+    if itemID and ns.HasSuffixVersions(itemID) then
+        GameTooltip:AddLine(("Also sold as random-enchant versions (\"%s of ...\"). The item price and "
+            .. "Buy next count only the plain %s."):format(entry.item, entry.item), 0.6, 0.6, 0.6, true)
+    end
     if not (writOn and itemOn) then
         local missing = (not writOn and not itemOn) and "Neither the writ nor the item was"
             or (not writOn and "The writ was" or "The item was")
@@ -1058,6 +1100,7 @@ Layout = function()
 end
 
 local function CreateWindow()
+    LoadFilters() -- the filters and sort from last time (the checkboxes below follow state)
     local ok, created = pcall(CreateFrame, "Frame", "WritsLedgerFrame", UIParent, "BasicFrameTemplateWithInset")
     if ok and created then
         frame = created
@@ -1173,6 +1216,7 @@ local function CreateWindow()
 
     local owned = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     owned:SetSize(22, 22)
+    owned:SetChecked(state.ownedOnly)
     owned:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -82) -- row 3: the filter checkboxes
     local ownedLabel = owned:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     ownedLabel:SetPoint("LEFT", owned, "RIGHT", 0, 0)
@@ -1203,6 +1247,7 @@ local function CreateWindow()
 
     local bothOnAH = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     bothOnAH:SetSize(22, 22)
+    bothOnAH:SetChecked(state.bothOnAH)
     bothOnAH:SetPoint("LEFT", ownedLabel, "RIGHT", 18, 0)
     local bothOnAHLabel = bothOnAH:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     bothOnAHLabel:SetPoint("LEFT", bothOnAH, "RIGHT", 0, 0)
@@ -1338,6 +1383,7 @@ local function CreateWindow()
     -- "Open map on turn-in click" lives in the column menu and Options now.
     hideDoneCheck = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     hideDoneCheck:SetSize(22, 22)
+    hideDoneCheck:SetChecked(state.hideDone)
     hideDoneCheck:SetPoint("LEFT", bothOnAHLabel, "RIGHT", 18, 0)
     local hideDoneLabel = hideDoneCheck:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hideDoneLabel:SetPoint("LEFT", hideDoneCheck, "RIGHT", 0, 0)

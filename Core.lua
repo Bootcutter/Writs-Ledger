@@ -346,7 +346,14 @@ end
 -- are nil; total is nil unless both are known.
 function ns.Prices(entry)
     local writPrice, writAge = ns.Price(ns.ItemID(ns.WritName(entry)))
-    local itemPrice, itemAge = ns.Price(ns.ItemID(entry.item))
+    local itemID = ns.ItemID(entry.item)
+    local itemPrice, itemAge
+    if itemID and ns.HasSuffixVersions(itemID) then
+        -- Auctionator's price may be a suffixed one: use the plain item's own.
+        itemPrice, itemAge = ns.PlainPrice(itemID)
+    else
+        itemPrice, itemAge = ns.Price(itemID)
+    end
     local count = ns.Count(entry) or 1
     if itemPrice then itemPrice = itemPrice * count end
     local total = writPrice and itemPrice and (writPrice + itemPrice) or nil
@@ -528,6 +535,16 @@ function ns.ColumnSetting(key)
     return not columns or columns[key] ~= false
 end
 
+-- The table's filters and sort order, kept between sessions (account-wide):
+-- db.filters = { tiers, profession, zones, ownedOnly, bothOnAH, hideDone,
+-- sort, ascending }. UI.lua reads it when the window opens and writes it on
+-- every change.
+function ns.SavedFilters()
+    if not db then return nil end
+    db.filters = type(db.filters) == "table" and db.filters or {}
+    return db.filters
+end
+
 function ns.SetColumnSetting(key, on)
     if not db then return end
     db.columns = type(db.columns) == "table" and db.columns or {}
@@ -573,6 +590,43 @@ function ns.ScanAge()
     local last = ns.LastScan()
     if not last then return 0 end
     return math.max(0, AuctionatorDay(time()) - AuctionatorDay(last))
+end
+
+-- Random-suffix items. "Wild Leather Helmet of Agility" has the item ID of
+-- "Wild Leather Helmet", and Auctionator keeps one price per item ID, so its
+-- price for the plain item may come from a suffixed one. For requested items
+-- seen with a suffix, Writs Ledger keeps the plain version's own lowest price
+-- from the AH's search results (a full scan sends all of them):
+--   db.suffixed[itemID] = true
+--   db.plainPrices[price database][itemID] = { price, seen = time() }
+local function PlainPrices()
+    if not db then return nil end
+    db.plainPrices = type(db.plainPrices) == "table" and db.plainPrices or {}
+    local key = PriceDatabaseKey()
+    db.plainPrices[key] = type(db.plainPrices[key]) == "table" and db.plainPrices[key] or {}
+    return db.plainPrices[key]
+end
+
+function ns.RecordBrowseKey(itemID, suffix, minPrice)
+    if not db or type(itemID) ~= "number" then return end
+    if suffix ~= 0 then
+        db.suffixed = type(db.suffixed) == "table" and db.suffixed or {}
+        db.suffixed[itemID] = true
+    elseif type(minPrice) == "number" and minPrice > 0 then
+        PlainPrices()[itemID] = { price = minPrice, seen = time() }
+    end
+end
+
+function ns.HasSuffixVersions(itemID)
+    return db ~= nil and type(db.suffixed) == "table" and db.suffixed[itemID] == true
+end
+
+-- Lowest price of the plain version (no suffix) and its age in Auctionator
+-- days, or nil when the plain one has not been seen.
+function ns.PlainPrice(itemID)
+    local record = PlainPrices() and PlainPrices()[itemID]
+    if type(record) ~= "table" or not record.price or not record.seen then return nil end
+    return record.price, math.max(0, AuctionatorDay(time()) - AuctionatorDay(record.seen))
 end
 
 -- Was it on the Auction House in the last scan? Auctionator only records
