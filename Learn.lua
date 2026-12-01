@@ -142,12 +142,20 @@ end
 
 -- Bags -------------------------------------------------------------------------
 
+local BankContainers -- defined below (Bank)
+
 local function ScanBags()
     if not C_Container or not C_Container.GetContainerNumSlots then return end
     local owned = {}
     local lastBag = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 1)
+    -- The bag after the regular bags is the reagent bag where there is one; on
+    -- a client without, it is the first bank bag (readable while the bank is
+    -- open). Bank containers are never counted as bags, or a writ item in the
+    -- bank would count twice (bags and bank).
+    local bank = {}
+    for _, id in ipairs(BankContainers()) do bank[id] = true end
     for bag = 0, lastBag do
-        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+        for slot = 1, (bank[bag] and 0 or C_Container.GetContainerNumSlots(bag) or 0) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
                 local link = info.hyperlink
@@ -221,7 +229,7 @@ local bankOpen = false
 
 -- Container IDs of the bank: every Enum.BagIndex entry named "...Bank..."
 -- (bank, bank bags or tabs, reagent bank), or the classic numbering.
-local function BankContainers()
+function BankContainers()
     local ids, seen = {}, {}
     local function Add(id)
         if type(id) == "number" and not seen[id] then

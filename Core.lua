@@ -320,6 +320,18 @@ function ns.ItemID(name)
     return id
 end
 
+-- "|T<icon>:14:14|t " for an item name (edges cropped), or "" while its ID or
+-- icon is unknown. Item icons come from the game data, not the item cache.
+function ns.IconText(name, size)
+    local itemID = ns.ItemID(name)
+    local getIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+    if not itemID or not getIcon then return "" end
+    local ok, icon = pcall(getIcon, itemID)
+    if not ok or not icon or ns.IsSecret(icon) then return "" end
+    size = size or 14
+    return ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t "):format(tostring(icon), size, size)
+end
+
 -- Prices (Auctionator's saved price database; no AH searches) --------------------
 
 local function API()
@@ -340,6 +352,17 @@ function ns.Price(itemID)
         if ok and type(value) == "number" then age = value end
     end
     return price, age
+end
+
+-- Price of one of `name` (a writ or a requested item), or nil. Requested
+-- items with random-suffix versions use the plain item's own price.
+function ns.UnitPrice(name)
+    local itemID = ns.ItemID(name)
+    if not itemID then return nil end
+    if name:sub(1, #ns.WRIT_PREFIX) ~= ns.WRIT_PREFIX and ns.HasSuffixVersions(itemID) then
+        return (ns.PlainPrice(itemID))
+    end
+    return (ns.Price(itemID))
 end
 
 -- Writ price, item price (for the requested count) and total. Missing parts
@@ -549,6 +572,26 @@ function ns.SetColumnSetting(key, on)
     if not db then return end
     db.columns = type(db.columns) == "table" and db.columns or {}
     db.columns[key] = on and true or false
+end
+
+-- Where the writ table was left (account-wide): { point, relativePoint, x, y }
+-- relative to UIParent, or nil (centred).
+function ns.WindowPosition()
+    local position = db and db.position
+    if type(position) ~= "table" or type(position.point) ~= "string"
+        or type(position.x) ~= "number" or type(position.y) ~= "number" then
+        return nil
+    end
+    return position
+end
+
+function ns.SetWindowPosition(point, relativePoint, x, y)
+    if not db then return end
+    if type(point) ~= "string" then
+        db.position = nil
+        return
+    end
+    db.position = { point = point, relativePoint = relativePoint or point, x = x or 0, y = y or 0 }
 end
 
 function ns.OpenMapOnClick()

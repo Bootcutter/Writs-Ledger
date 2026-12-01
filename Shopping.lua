@@ -11,10 +11,10 @@ local addonName, ns = ...
 local WIDTH = 300
 local LINE_HEIGHT = 16
 local MAX_LINES = 24
-local TOP = -30
+local TOP = -66 -- below the title and the two summary rows (gold, reputation)
 local BUY_NEXT_HEIGHT = 74 -- the price box (3 lines) and "Buy next" above the bottom buttons
 
-local panel, lines, emptyText, moreText, searchButton, clearButton, exportButton
+local panel, lines, emptyText, moreText, searchButton, clearButton, exportButton, summary
 local dismissed = false -- closed by hand: stays closed until opened again
 
 -- Lines: { name, need, have, mail, entry, isWrit }, grouped per writ (the
@@ -52,6 +52,36 @@ local function Missing()
         if line.have < line.need then names[#names + 1] = line.name end
     end
     return names
+end
+
+-- Totals for the summary at the top:
+--   left, total: cost of what is still missing / of the whole list (copper)
+--   unpriced:    missing lines without an Auctionator price (not in `left`)
+--   repReady, repTotal: reputation of the writs you have everything for /
+--     of every writ on the list (base values, before the Diplomat perk)
+--   ready, writs: the same in writs
+local function Totals(all)
+    local t = { left = 0, total = 0, unpriced = 0, repReady = 0, repTotal = 0, ready = 0, writs = 0 }
+    local byName = {}
+    for _, line in ipairs(all) do
+        byName[line.name] = line
+        local unit = ns.UnitPrice(line.name)
+        local missing = math.max(0, line.need - line.have)
+        if unit then
+            t.total = t.total + unit * line.need
+            t.left = t.left + unit * missing
+        elseif missing > 0 then
+            t.unpriced = t.unpriced + 1
+        end
+    end
+    for _, entry in ipairs(ns.ListEntries()) do
+        local rep = ns.TIER_REP[ns.Tier(entry) or ""] or 0
+        local writ, item = byName[ns.WritName(entry)], byName[entry.item]
+        local ready = writ and item and writ.have >= writ.need and item.have >= item.need
+        t.writs, t.repTotal = t.writs + 1, t.repTotal + rep
+        if ready then t.ready, t.repReady = t.ready + 1, t.repReady + rep end
+    end
+    return t
 end
 
 -- Every line, bought or not, with how many the writs need:
@@ -157,10 +187,10 @@ local function Draw()
             if line.isWrit then
                 local r, g, b = unpack(ns.TierColor(ns.Tier(line.entry)))
                 local dim = done and 0.55 or 1
-                button.label:SetText(line.entry.item .. " |cff808080(writ)|r")
+                button.label:SetText(ns.IconText(line.name, 12) .. line.entry.item .. " |cff808080(writ)|r")
                 button.label:SetTextColor(r * dim, g * dim, b * dim)
             else
-                button.label:SetText("    " .. line.name)
+                button.label:SetText("    " .. ns.IconText(line.name, 12) .. line.name)
                 local grey = done and 0.55 or 1
                 button.label:SetTextColor(grey, grey, grey)
             end
@@ -176,6 +206,21 @@ local function Draw()
         end
     end
 
+    -- Summary: cost left / total, reputation ready / total.
+    if #all > 0 then
+        local t = Totals(all)
+        summary.totals = t
+        -- Right-aligned values: left / total. A grey * when some missing
+        -- lines have no price (the tooltip says how many).
+        local left = (t.left == 0 and t.unpriced == 0) and "|cff20ff20done|r" or ns.FormatMoney(t.left)
+        summary.costValue:SetText(("%s |cff808080/|r %s"):format(left, ns.FormatMoney(t.total)))
+        summary.costLabel:SetText("Left to buy" .. (t.unpriced > 0 and "|cff808080*|r" or ""))
+        summary.repValue:SetText(("%s%d|r|cff808080/|r%d rep"):format(
+            t.ready == t.writs and "|cff20ff20" or "|cffffffff", t.repReady, t.repTotal))
+        summary:Show()
+    else
+        summary:Hide()
+    end
     emptyText:SetShown(#all == 0)
     moreText:SetShown(#all > MAX_LINES)
     if #all > MAX_LINES then moreText:SetText(("+%d more"):format(#all - MAX_LINES)) end
@@ -221,6 +266,49 @@ local function CreatePanel()
         dismissed = true
         panel:Hide()
     end)
+
+    -- Summary under the title, two rows: a short grey label on the left, the
+    -- value right-aligned (in line with the counts below). Draw fills it in.
+    summary = CreateFrame("Frame", nil, panel)
+    summary:SetPoint("TOPLEFT", 12, -28)
+    summary:SetSize(WIDTH - 24, 30)
+    summary:EnableMouse(true)
+    local function Row(label, y)
+        local name = summary:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        name:SetPoint("LEFT", summary, "TOPLEFT", 0, y)
+        name:SetText(label)
+        local value = summary:CreateFontString(nil, "OVERLAY", "GameFontHighlight") -- a size up: the numbers matter
+        value:SetPoint("RIGHT", summary, "TOPRIGHT", 0, y)
+        value:SetJustifyH("RIGHT")
+        value:SetWordWrap(false)
+        return value, name
+    end
+    summary.costValue, summary.costLabel = Row("Left to buy", -7) -- "*" added when some lines have no price
+    summary.repValue = Row("Ready to turn in", -24)
+    summary:SetScript("OnEnter", function(self)
+        local t = self.totals
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Shopping list totals")
+        GameTooltip:AddLine("Gold: what the missing lines still cost at Auctionator's prices, then the whole "
+            .. "list. What is in your bags, bank or the mail counts as had.", 1, 1, 1, true)
+        if t and t.unpriced > 0 then
+            GameTooltip:AddLine(("*: %d missing line%s without a price, not counted."):format(
+                t.unpriced, t.unpriced == 1 and "" or "s"), 0.6, 0.6, 0.6, true)
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Reputation: the writs you have the writ and all items for, then every writ on the "
+            .. "list. Base values, before the Diplomat perk.", 1, 1, 1, true)
+        if t then
+            GameTooltip:AddLine(("%d of %d writs ready."):format(t.ready, t.writs), 0.6, 0.6, 0.6, true)
+        end
+        GameTooltip:Show()
+    end)
+    summary:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local divider = panel:CreateTexture(nil, "ARTWORK")
+    divider:SetColorTexture(1, 0.82, 0, 0.3)
+    divider:SetHeight(1)
+    divider:SetPoint("TOPLEFT", 10, TOP + 4)
+    divider:SetPoint("TOPRIGHT", -10, TOP + 4)
 
     emptyText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     emptyText:SetPoint("TOPLEFT", 12, TOP - 2)

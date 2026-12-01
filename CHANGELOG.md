@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+- Shopping list: **totals at the top**, values right-aligned. **Left to buy** 12g 40s / 30g 10s: what the missing lines still cost, then the whole list, at Auctionator's prices (bags, bank and mail count as had; a grey * after the label means some lines have no price). **Ready to turn in** 325/900 rep: reputation of the writs you have the writ and all items for, then of every writ on the list (base values, before Diplomat). Hover them for details.
+- Item icons in front of the requested item in the table, and in front of each line of the shopping list.
+- Each row has a thin bar in its tier's colour at the left edge. Turn it off in the Settings menu (cog) or Options.
+- The column you sort by is highlighted: its header is white on a gold band with an arrow (up: ascending), and a faint band runs down the column.
+- The table opens where you last left it (saved account-wide). `/wledger resetpos` puts it back in the centre.
+- Fixed: the writ and writ-item tooltips counted only your bags; they now include your bank ("you have 5 (2 in bank)"), like the table and the shopping list.
+- Fixed: random-enchant versions of a requested item ("Wild Leather Helmet of Agility") also got the green "Writ item" note. Only the exact item gets it now.
+- Fixed: on a client without a reagent bag, items in the first bank bag could count twice (bags and bank) while the bank was open.
+
 ## 0.5.2
 
 - **Fixed: an item whose plain version was not on the Auction House still showed a price** (no red), when only random-enchant versions were listed, e.g. "Wild Leather Helmet of Agility" for Wild Leather Helmet. Auctionator keeps one price per item, mixing those versions together. Writs Ledger now notes which requested items come in "of ..." versions and, for those, keeps the plain one's own lowest price from the Auction House's results (any search, including Auctionator's full scan). If the plain one was not in the last scan, its price is red and the line is tinted, like any missing item. The row tooltip says when an item also comes in such versions. All other items still use Auctionator's prices.

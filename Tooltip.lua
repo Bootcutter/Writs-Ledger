@@ -34,6 +34,25 @@ local function EntryForItemID(itemID)
     end
 end
 
+-- "you have 3", "you have 3 (1 in bank), 2 in the mail": bags and bank (as of
+-- your last bank visit) count, as in the table and the shopping list.
+local function HaveText(name)
+    local bags, bank, mail = ns.owned[name] or 0, ns.BankCount(name), ns.OnWay(name)
+    return ("you have %d%s%s"):format(bags + bank, bank > 0 and (" (%d in bank)"):format(bank) or "",
+        mail > 0 and (", %d in the mail"):format(mail) or "")
+end
+
+-- The item's full name as the tooltip shows it ("Wild Leather Helmet of
+-- Agility"), our spelling; nil when it cannot be read.
+local function TooltipItemName(tooltip)
+    if not tooltip.GetItem then return nil end
+    local ok, name, link = pcall(tooltip.GetItem, tooltip)
+    if not ok then return nil end
+    link = not IsSecret(link) and type(link) == "string" and link:match("|h%[(.-)%]|h") or nil
+    name = link or (not IsSecret(name) and type(name) == "string" and name ~= "" and name) or nil
+    return name and ns.CanonicalName(name)
+end
+
 -- Is this writ yours to fill: in your bags, accepted, or on your shopping list?
 local function WritInPlay(entry)
     return (ns.owned[ns.WritName(entry)] or 0) > 0 or ns.activeWrits[entry.item] == true or ns.InList(entry.item)
@@ -48,9 +67,7 @@ local function AddItemLines(tooltip, entry)
     tooltip:AddLine("Writ item (Writs Ledger)", 0.2, 1, 0.6)
     tooltip:AddLine(("Requested by %s%s"):format(ns.WritName(entry), tier and (" (" .. tier .. ")") or ""), r, g, b, true)
     local count, known = ns.Count(entry)
-    local have = ns.owned[entry.item] or 0
-    local mail = ns.OnWay(entry.item)
-    local haveText = ("you have %d%s"):format(have, mail > 0 and (", %d in the mail"):format(mail) or "")
+    local haveText = HaveText(entry.item)
     tooltip:AddLine(known and ("Needs %d, %s."):format(count, haveText) or (haveText:gsub("^y", "Y") .. "."), 1, 1, 1, true)
     local where = {}
     if (ns.owned[ns.WritName(entry)] or 0) > 0 then where[#where + 1] = "writ in your bags" end
@@ -72,9 +89,7 @@ local function AddWritLines(tooltip, entry)
         rep and (": %d reputation"):format(rep) or ""), r, g, b)
 
     local count, known = ns.Count(entry)
-    local have = ns.owned[entry.item] or 0
-    local mail = ns.OnWay(entry.item)
-    local haveText = ("you have %d%s"):format(have, mail > 0 and (", %d in the mail"):format(mail) or "")
+    local haveText = HaveText(entry.item)
     if known then
         tooltip:AddLine(("Requests %d %s (%s)"):format(count, entry.item, haveText), 1, 1, 1, true)
     else
@@ -116,6 +131,12 @@ local function OnItemTooltip(tooltip, itemID)
     local entry, isWrit = EntryForItemID(itemID)
     if not entry then return end
     if not isWrit and not WritInPlay(entry) then return end
+    -- "Wild Leather Helmet of Agility" has the plain helmet's item ID, but no
+    -- writ asks for it: only the exact item gets the note.
+    if not isWrit then
+        local shown = TooltipItemName(tooltip)
+        if shown and shown ~= entry.item then return end
+    end
     -- Once per tooltip, even if the hook fires twice; cleared with the tooltip.
     if not tooltip.writsLedgerHooked and tooltip.HookScript then
         tooltip.writsLedgerHooked = pcall(tooltip.HookScript, tooltip, "OnTooltipCleared", Clear)

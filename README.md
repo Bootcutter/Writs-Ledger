@@ -28,6 +28,7 @@ Tick the writs you want to do, and the shopping list collects each writ and the 
   - **Confirm – 1g 22s**, for stackable items, pays the exact price the server quoted.
 
   A box above the button names the item and shows its price next to Auctionator's usual price, in red when it's over 1.5× that. A new price shows with the button greyed for a moment (0.6 s) before it takes a click, so a double-click never buys by accident. Don't want this one? The small **Skip** button next to it (or a right-click) moves on to the next item.
+- **Totals at the top:** **Left to buy** shows what the missing lines still cost / what the whole list costs; **Ready to turn in** shows the reputation of the writs you have everything for / of the whole list.
 - **Search all** runs one exact search in Auctionator's Shopping tab for everything still missing.
 - **To Auctionator** saves the whole list, with the quantities the writs need, as an Auctionator shopping list called "Writs Ledger". It's there in Auctionator on every character, ready to reuse.
 
@@ -36,11 +37,11 @@ Every purchase is your own click; the game doesn't allow buying without one.
 ## Every writ and its price in one table
 
 - **All 150 writs.** Each row shows the tier, the profession, the item the writ asks for and how many (**x5**), what you already have (the writ, **2/5** of the items, done today; your bank counts too), the turn-in, and the price of the writ, of the items and of both together.
-- **Tiers and reputation.** Names are coloured by tier, and the tier sets the reputation a turn-in gives: Journeyman (green) 75, Expert (blue) 125, Artisan (purple) 200, before the Legacy perk Diplomat. The tier boxes above the table double as the legend.
+- **Tiers and reputation.** Names are coloured by tier (and a thin bar in that colour marks each row), and the tier sets the reputation a turn-in gives: Journeyman (green) 75, Expert (blue) 125, Artisan (purple) 200, before the Legacy perk Diplomat. The tier boxes above the table double as the legend.
 - **Prices from Auctionator's saved data,** so the table works anywhere, even away from the Auction House. Prices older than today are grey and show their age in days. If the writ or its item wasn't on the Auction House in the last scan, the price is red and the line is tinted red. Tick **Only both on AH** to hide those lines.
 - **Click a price to buy it.** At the Auction House the prices are buttons: the writ's price, the item's price or the **Writ + item** price opens Auctionator's Shopping tab with an exact search for that part.
 - **Auctionator Full Scan button.** Starts Auctionator's full scan from the table and shows its progress ("Auctionator scanning... 42%"). Buying is paused while it runs, so a search can't cut the scan short.
-- **More filters and sorting.** Filter by tier, profession, "Only what I have", "Hide done today" and name. Click a column header to sort.
+- **More filters and sorting.** Filter by tier, profession, "Only what I have", "Hide done today" and name. Click a column header to sort; the sorted column is highlighted, with an arrow for the direction.
 - **Choose your columns.** Click the cog in the title bar, right-click any column header, or go to Options > AddOns > Writs Ledger, to hide the Profession column, the Have columns, or the full price breakdown. With full prices off there is one **Price** column, writ and items together: all you need if you buy through the shopping list. The window narrows to fit, and without the Profession column the Profession button goes too.
 - **Your progress.** The **Have:** columns show whether you carry the writ and how many of its items you have (bank included). The **Done** column, right after the name, checks the writs this character has turned in today and dims their whole row. The bottom line shows when the daily reset is.
 - **Writ tooltips.** Hover a Craftsman's Writ anywhere (bags, Auction House, chat links) to see its tier and reputation, the requested item and how many you have, the turn-in and the price. Items a writ of yours asks for are marked **Writ item**, so you don't sell them by accident.
@@ -58,6 +59,7 @@ Every purchase is your own click; the game doesn't allow buying without one.
 | `/wledger` | Opens or closes the table. `/writsledger` and the old `/awrits` work too. |
 | `/wledger learn` | Reads your bags and quest log again. |
 | `/wledger lastbuy` | Shows the last Auction House purchase line and how it was read (for bug reports). |
+| `/wledger resetpos` | Moves the table back to the centre of the screen. It otherwise opens where you left it. |
 | `/wledger size 120` | Sets the text and window size, from 80 to 150%. Also in **Options > AddOns > Writs Ledger** and with the **A- / A+** buttons in the window's title bar. |
 | **Zones** button | Picks the turn-in zones to show. |
 | Click a turn-in | Opens the world map with a waypoint on the spot. This closes the Auction House if it is open; untick **Open map on turn-in click** (right-click a column header) to only set the waypoint. |
@@ -67,7 +69,7 @@ Every purchase is your own click; the game doesn't allow buying without one.
 | Shopping list: click / right-click a line | Searches for that item / takes the writ off the list. |
 | Click a price (at the AH) | Searches Auctionator's Shopping tab for the writ, the item or both. |
 | Click a column header | Sorts by that column; click again to reverse it. Writs without a price always come last. |
-| Cog in the title bar, or right-click a column header | Chooses the columns (Profession, Have, full prices) and whether a turn-in click opens the map. |
+| Cog in the title bar, or right-click a column header | Chooses the columns (Profession, Have, full prices), the tier colour bar, and whether a turn-in click opens the map. |
 | Shift-click a row | Links the writ in chat. |
 
 ## Good to know

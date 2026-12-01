@@ -50,3 +50,12 @@
 31. Capitals (0.5.1): put Pearl-Handled Dagger on the shopping list. Buy next finds it on the AH (the game writes "Pearl-handled Dagger") and buys it; the line ticks off; with the dagger in your bags the Have column shows it; hovering the writ shows the Writs Ledger tooltip. Only one Pearl-Handled Dagger row in the table.
 32. Random-enchant versions (0.5.2): with only "Wild Leather Helmet of ..." listed (no plain Wild Leather Helmet), run a Full Scan (or let Buy next search it once). The Wild Leather Helmet row's Item price turns red and the line is tinted; "Only both on AH" hides it; the row tooltip says it is also sold as "of ..." versions and only the plain one counts. When a plain one is listed and scanned, its own price shows (not a suffixed one's). Other items' prices are unchanged.
 33. Filters kept (0.5.2): untick Journeyman, pick a profession and two zones, tick "Hide done today" and "Only both on AH", sort by Turn-in (descending), type a search. /reload and open the table: all of those are as you left them, the three checkboxes ticked, except the search box, which is empty. A column setting changed in the cog menu is also still the same after /reload.
+
+## 0.6.0
+
+- [ ] Shopping list with a few writs: under the title, "Left to buy" and "Ready to turn in" with their values right-aligned ("X / Y" gold, "70/200 rep"), in line with the counts below, not touching the gold line. Buying an item lowers the first value; having a writ and all its items raises the rep value. All bought: green "done". With an unpriced item missing, the label reads "Left to buy*". Hover for the explanation.
+- [ ] Icons in front of the item names in the table and on the shopping list lines (writ lines: the scroll). No broken green squares; an item never seen just has no icon.
+- [ ] Each row has a thin tier-coloured bar at its left edge; the shopping-list box still clicks. Settings (cog) "Tier colour bar on each row" turns it off; /reload keeps it.
+- [ ] Click a column header: it turns white on a gold band with an arrow, and a faint band runs down the column. Click again: the arrow flips (up = ascending). On narrow columns (Done, Writ) the arrow does not run into the next header.
+- [ ] Move the window, close it, /reload, open it: same place. `/wledger resetpos` centres it.
+- [ ] Writ tooltips count the bank ("you have 5 (2 in bank)"); a "... of Agility" version of a requested item has no "Writ item" note.

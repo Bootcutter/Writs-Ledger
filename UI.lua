@@ -354,7 +354,6 @@ local function DrawRow(row, entry)
     local r, g, b = unpack(ns.TierColor(tier))
     local done = ns.DoneToday(entry)
     -- Done today: the whole row is dimmed (the Done check stays bright).
-    local dim = 1
     for key, cell in pairs(row.cells) do
         -- Prices are dimmed with their button below, not twice.
         if key ~= "writ" and key ~= "item" and key ~= "total" then
@@ -362,14 +361,17 @@ local function DrawRow(row, entry)
         end
     end
     for _, button in ipairs(row.buy) do button:SetAlpha(done and 0.45 or 1) end
+    -- The tier as a coloured bar at the row's left edge (a setting).
+    row.tierBar:SetShown(ns.ColumnSetting("tierBar"))
+    row.tierBar:SetColorTexture(r, g, b, done and 0.35 or 0.9)
     -- How many the writ asks for goes with the item: "Mithril Bar x5".
     local count, known = ns.Count(entry)
     count = count or 1
     local need = ""
     if not known then need = " |cff808080x?|r"
     elseif count > 1 then need = " |cff9a9a9ax" .. count .. "|r" end
-    row.cells.name:SetText(entry.item .. need)
-    row.cells.name:SetTextColor(r * dim, g * dim, b * dim)
+    row.cells.name:SetText(ns.IconText(entry.item) .. entry.item .. need)
+    row.cells.name:SetTextColor(r, g, b)
     row.cells.prof:SetText(ns.Profession(entry) or "|cff808080?|r")
 
     -- Have: writ (check), items ("2/5", green when enough), done today (check).
@@ -449,8 +451,55 @@ local function ResetText()
 end
 ns.ResetText = ResetText
 
+-- The sorted column: its header in white on a gold band with an arrow
+-- (up = ascending), and a faint band down the table. Sorted by tier (no
+-- column), nothing is marked.
+local sortBand
+local function RefreshSortHeaders()
+    if not headers then return end
+    local sortedColumn
+    for _, column in ipairs(COLUMNS) do
+        local header = headers[column.key]
+        local sorted = column.shown and column.sort == state.sort
+        header.sortBg:SetShown(sorted)
+        header.arrow:SetShown(sorted)
+        header.text:ClearAllPoints()
+        if sorted then
+            sortedColumn = column
+            header.text:SetTextColor(1, 1, 1)
+            -- Centred titles move left a little to make room for the arrow.
+            local room = column.justify == "LEFT" and 0 or 10
+            header.text:SetPoint("TOPLEFT")
+            header.text:SetPoint("BOTTOMRIGHT", -room, 0)
+            local textWidth = math.min(header.text:GetStringWidth() or 0, column.width - room)
+            local x = column.justify == "LEFT" and (textWidth + 3) or ((column.width - room + textWidth) / 2 + 2)
+            header.arrow:ClearAllPoints()
+            header.arrow:SetPoint("LEFT", header, "LEFT", x, 0)
+            if state.ascending then
+                header.arrow:SetTexCoord(0, 0.5625, 1, 0)
+            else
+                header.arrow:SetTexCoord(0, 0.5625, 0, 1)
+            end
+        else
+            header.text:SetAllPoints()
+            header.text:SetTextColor(1, 0.82, 0)
+        end
+    end
+    if not sortBand then
+        sortBand = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+        sortBand:SetColorTexture(1, 0.82, 0, 0.05)
+    end
+    sortBand:SetShown(sortedColumn ~= nil)
+    if sortedColumn then
+        sortBand:ClearAllPoints()
+        sortBand:SetPoint("TOPLEFT", frame, "TOPLEFT", sortedColumn.x - 2, HEADER_Y - 18)
+        sortBand:SetSize(sortedColumn.width + 4, VISIBLE_ROWS * ROW_HEIGHT)
+    end
+end
+
 local function DrawRows()
     if not frame then return end
+    RefreshSortHeaders()
     for index, row in ipairs(rows) do
         DrawRow(row, list[state.offset + index])
     end
@@ -644,6 +693,11 @@ local function CreateRow(parent, index)
     local highlight = row:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints()
     highlight:SetColorTexture(1, 0.82, 0, 0.12)
+    local tierBar = row:CreateTexture(nil, "ARTWORK")
+    tierBar:SetPoint("TOPLEFT", 0, -1)
+    tierBar:SetPoint("BOTTOMLEFT", 0, 1)
+    tierBar:SetWidth(3)
+    row.tierBar = tierBar
 
     row.cells = {}
     row.slots = {}
@@ -773,7 +827,7 @@ local function CreateRow(parent, index)
     -- Shopping list box, left of the name.
     local listCheck = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
     listCheck:SetSize(18, 18)
-    listCheck:SetPoint("LEFT", row, "LEFT", 2, 0)
+    listCheck:SetPoint("LEFT", row, "LEFT", 4, 0) -- right of the tier bar
     listCheck:SetScript("OnClick", function(self)
         if row.entry then ns.SetInList(row.entry.item, self:GetChecked()) end -- redraws
     end)
@@ -949,6 +1003,8 @@ local SETTINGS = {
     { key = "fullPrices", label = "Full prices: writ, item, writ + item",
       tip = "Off: one Price column with the writ and its items together; click it to search for both. "
           .. "For when you buy through the shopping list anyway." },
+    { key = "tierBar", label = "Tier colour bar on each row",
+      tip = "A thin bar in the tier's colour at the left edge of each row, besides the name's colour." },
     { key = "openMap", label = "Open map on turn-in click",
       tip = "On: clicking a turn-in opens the world map with a waypoint there (this closes the Auction House "
           .. "if it is open). Off: it only sets the waypoint." },
@@ -1126,7 +1182,7 @@ local function CreateWindow()
     background:SetColorTexture(0, 0, 0, 0.95)
     frame:SetSize(WIDTH, -HEADER_Y + 18 + VISIBLE_ROWS * ROW_HEIGHT + 48) -- two lines at the bottom
     frame:SetScale(ns.WindowScale())
-    frame:SetPoint("CENTER")
+    ns.PlaceWindow()
     frame:SetFrameStrata("HIGH")
     frame:SetToplevel(true)
     frame:SetMovable(true)
@@ -1134,7 +1190,14 @@ local function CreateWindow()
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        -- Kept in our saved variables (not the client's layout cache, which
+        -- would place the window before our settings are read).
+        pcall(self.SetUserPlaced, self, false)
+        local point, _, relativePoint, x, y = self:GetPoint(1)
+        ns.SetWindowPosition(point, relativePoint, x, y)
+    end)
     frame:Hide()
     tinsert(UISpecialFrames, "WritsLedgerFrame") -- Escape closes it
 
@@ -1307,6 +1370,15 @@ local function CreateWindow()
         local highlight = header:CreateTexture(nil, "HIGHLIGHT")
         highlight:SetAllPoints()
         highlight:SetColorTexture(1, 1, 1, 0.08)
+        -- Sorted by this column: a gold band and an arrow (RefreshSortHeaders).
+        header.sortBg = header:CreateTexture(nil, "BACKGROUND")
+        header.sortBg:SetAllPoints()
+        header.sortBg:SetColorTexture(1, 0.82, 0, 0.18)
+        header.sortBg:Hide()
+        header.arrow = header:CreateTexture(nil, "OVERLAY")
+        header.arrow:SetSize(9, 8)
+        header.arrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
+        header.arrow:Hide()
         header:SetScript("OnEnter", function(self)
             local short = column.shortTitle and not ns.ColumnSetting("fullPrices")
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -1469,6 +1541,19 @@ local function CreateWindow()
     frame:SetScript("OnHide", function()
         if ns.RefreshShoppingList then ns.RefreshShoppingList() end
     end)
+end
+
+-- Puts the window where it was left (centred the first time, or after
+-- /wledger resetpos).
+function ns.PlaceWindow()
+    if not frame then return end
+    local position = ns.WindowPosition()
+    frame:ClearAllPoints()
+    if position then
+        frame:SetPoint(position.point, UIParent, position.relativePoint, position.x, position.y)
+    else
+        frame:SetPoint("CENTER")
+    end
 end
 
 function ns.ToggleWindow()
@@ -1775,6 +1860,10 @@ SlashCmdList.WRITSLEDGER = function(message)
         ns.Report("re-read your bags and quest log.")
     elseif command == "lastbuy" then
         ns.ReportLastBuy()
+    elseif command == "resetpos" then
+        ns.SetWindowPosition(nil)
+        ns.PlaceWindow()
+        ns.Report("window moved back to the centre.")
     elseif size then
         local scale = ns.ApplyWindowScale(tonumber(size) / 100)
         ns.Report(("window size %d%%."):format(scale * 100 + 0.5))
