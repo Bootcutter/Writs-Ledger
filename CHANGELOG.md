@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- Fixed: Buy next could show a writ or piece of gear as "x4" (with "usually" 4 times too high, so the Expensive warning never showed), and a purchase could count as several. The game's quantity for these auctions is not how many are in them; each one is now counted as one item.
+
 ## 0.6.0
 
 - Shopping list: **totals at the top**, values right-aligned. **Left to buy** 12g 40s / 30g 10s: what the missing lines still cost, then the whole list, at Auctionator's prices (bags, bank and mail count as had; a grey * after the label means some lines have no price). **Ready to turn in** 325/900 rep: reputation of the writs you have the writ and all items for, then of every writ on the list (base values, before Diplomat). Hover them for details.

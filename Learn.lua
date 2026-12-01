@@ -326,7 +326,9 @@ if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.PlaceBid then
         if not name and info.itemKey then name = ItemNameByID(info.itemKey.itemID) end
         if not Tracked(name) then return end
         pendingBid = {
-            auctionID = auctionID, name = name, n = Plain(info.quantity) or 1,
+            -- One item per auction (Forever's `quantity` here is not the
+            -- auction's size: see BuyNext.lua).
+            auctionID = auctionID, name = name, n = 1,
             money = GetMoney and GetMoney() or 0, t = GetTime(),
         }
     end)

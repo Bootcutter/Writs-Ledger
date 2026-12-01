@@ -253,7 +253,10 @@ local function OnItemResults(itemKey)
             and NoSuffix(row.itemKey) and NameFromLink(row.itemLink) == target.name then
             local buyout = Plain(row.buyoutAmount)
             if buyout and buyout > 0 and (not best or buyout < best.price) then
-                best = { auctionID = Plain(row.auctionID), price = buyout, quantity = Plain(row.quantity) or 1 }
+                -- One item per auction: on Forever the result's `quantity`
+                -- is not the auction's size (a writ read 4 with 3 on the
+                -- whole market), so it is not used.
+                best = { auctionID = Plain(row.auctionID), price = buyout, quantity = 1 }
             end
         end
     end

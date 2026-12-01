@@ -59,3 +59,7 @@
 - [ ] Click a column header: it turns white on a gold band with an arrow, and a faint band runs down the column. Click again: the arrow flips (up = ascending). On narrow columns (Done, Writ) the arrow does not run into the next header.
 - [ ] Move the window, close it, /reload, open it: same place. `/wledger resetpos` centres it.
 - [ ] Writ tooltips count the bank ("you have 5 (2 in bank)"); a "... of Agility" version of a requested item has no "Writ item" note.
+
+## 0.6.1
+
+- [ ] Buy next on a writ: the box shows no "x4"-style count, "usually" is one writ's usual price, and after buying the writ line shows 1 in the mail, not more.
