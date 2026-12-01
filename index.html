@@ -127,7 +127,7 @@ img { max-width: 100%; }
 header.top { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(10px); background: rgba(15, 13, 10, 0.78); border-bottom: 1px solid var(--line); }
 header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.2px; color: var(--text); text-decoration: none; font-size: 18px; }
-.brand svg { width: 28px; height: 28px; }
+.brand img { width: 56px; height: 28px; display: block; }
 nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; }
 nav a { color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 600; }
 nav a:hover { color: var(--gold); }
@@ -230,7 +230,7 @@ footer .wrap { display: grid; gap: 10px; }
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="Writs Ledger home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd15c"/><stop offset="1" stop-color="#f0a830"/></linearGradient></defs><rect x="5" y="3" width="22" height="26" rx="4" fill="url(#g)"/><path d="M10 10h12M10 15h12M10 20h7" stroke="#2a1d08" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <img src="img/logo.png" width="56" height="28" alt="">
       Writs Ledger
     </a>
     <nav aria-label="Main">
@@ -333,6 +333,11 @@ footer .wrap { display: grid; gap: 10px; }
       <div class="tier ta"><b>200</b><span>reputation per <strong class="a">Artisan</strong> writ</span></div>
     </div>
     <p class="dim" style="font-size:14px;margin-top:10px">Before the Legacy perk Diplomat, which adds up to 10%. Writ names in the table are coloured by tier, and the tier boxes double as the legend.</p>
+
+    <figure class="shot">
+      <a href="img/wl3.png"><img src="img/route.webp" width="1570" height="884" loading="lazy" alt="The writ table filtered to Badlands, Riverglades and Searing Gorge, sorted by price, with eight writs ticked onto the shopping list: 8g 77s left to buy of 9g 93s, and 125 of 1000 reputation ready to turn in."></a>
+      <figcaption><b>A route, planned.</b> Three zones picked, sorted by price, and the eight cheapest writs ticked onto the shopping list: 8g 77s still to buy, 125/1000 rep ready to turn in.</figcaption>
+    </figure>
 
     <div class="grid3">
       <div class="card"><h3>Prices from Auctionator</h3><p>Read from Auctionator's saved scan, so the table works anywhere in the world. Prices older than today are grey with their age in days.</p></div>
