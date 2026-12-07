@@ -57,7 +57,7 @@
         {
           "@type": "Question",
           "name": "Where do I turn in Craftsman's Writs?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Each writ has its own turn-in NPC somewhere in Kalimdor or the Eastern Kingdoms. Writs Ledger has the zone and coordinates for 130 of the 150 writs built in, learns the rest when you accept them, and sets a map waypoint on the turn-in with one click." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Each writ has its own turn-in NPC somewhere in Kalimdor or the Eastern Kingdoms. Writs Ledger has the zone and coordinates for 140 of the 150 writs built in, learns the rest when you accept them, and sets a map waypoint on the turn-in with one click." }
         },
         {
           "@type": "Question",
@@ -258,7 +258,7 @@ footer .wrap { display: grid; gap: 10px; }
         <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/writsledger">Download on CurseForge</a>
         <a class="btn btn-ghost" href="https://github.com/Bootcutter/Writs-Ledger">View source on GitHub</a>
       </div>
-      <div class="meta"><span>150 writs</span><span>130 turn-ins built in</span><span>Works with Auctionator</span><span>Open source (GPL-3.0)</span></div>
+      <div class="meta"><span>150 writs</span><span>140 turn-ins built in</span><span>Works with Auctionator</span><span>Open source (GPL-3.0)</span></div>
     </div>
     <figure class="shot">
       <a href="img/wl1.png"><img src="img/table.webp" width="1569" height="880" fetchpriority="high" alt="The Writs Ledger window in game: writs sorted by price with item icons, tier-coloured bars, turn-in zones and coordinates, and the shopping list beside it showing gold left to buy and reputation ready to turn in."></a>
@@ -286,8 +286,10 @@ footer .wrap { display: grid; gap: 10px; }
     <p class="section-lede">Every Craftsman's Writ is handed in to one NPC, and they're spread over two continents. Instead of looking each one up, tell Writs Ledger where you're headed.</p>
     <ul class="ticks">
       <li><strong>Zone filter grouped by continent.</strong> The Zones button lists every turn-in zone in Kalimdor and the Eastern Kingdoms with how many writs each has. Tick a continent to take all its zones at once.</li>
-      <li><strong>130 of 150 turn-in points built in,</strong> with zone and coordinates. The others are learned automatically the first time you accept that writ, and saved for every character on your account.</li>
+      <li><strong>140 of 150 turn-in points built in,</strong> with zone and coordinates, checked against two other writ databases. The others are learned automatically the first time you accept that writ, and saved for every character on your account.</li>
+      <li><strong>Search finds more than names.</strong> Type a zone, an NPC, a profession or a tier. Several words must all match: <em>tailoring tanaris</em> shows the Tailoring writs handed in in Tanaris.</li>
       <li><strong>One-click waypoints.</strong> Click a turn-in and the world map opens with a waypoint on the NPC. Prefer to stay at the Auction House? Turn off "Open map on turn-in click" under the cog and it only sets the waypoint.</li>
+      <li><strong>Minimap button and keybinding.</strong> Click the minimap button to open the table, right-click for settings, or bind a key under Key Bindings &gt; AddOns.</li>
       <li><strong>Your filters stay put.</strong> Zones, tiers, the filter boxes and your sort order are kept between sessions, so the table opens the way you left it.</li>
     </ul>
     <figure class="shot">
@@ -375,12 +377,14 @@ footer .wrap { display: grid; gap: 10px; }
         <tr><td><code>/wledger learn</code></td><td>Reads your bags and quest log again.</td></tr>
         <tr><td><code>/wledger size 120</code></td><td>Sets the window and text size, 80&ndash;150%. Also in Options &gt; AddOns and with the A&minus; / A+ buttons.</td></tr>
         <tr><td><code>/wledger resetpos</code></td><td>Moves the window back to the centre of the screen.</td></tr>
+        <tr><td><code>/wledger minimap</code></td><td>Shows or hides the minimap button.</td></tr>
+        <tr><td><code>/wledger report</code></td><td>Lists where your game showed something different from the built-in data. Please send it in.</td></tr>
         <tr><td><code>/wledger lastbuy</code></td><td>Shows the last Auction House purchase line, for bug reports.</td></tr>
         <tr><td>Zones button</td><td>Picks the turn-in zones to show, grouped by continent.</td></tr>
         <tr><td>Click a turn-in</td><td>Opens the world map with a waypoint on the NPC.</td></tr>
         <tr><td>Tick a row's box</td><td>Adds the writ to your shopping list. The header box adds every writ shown.</td></tr>
         <tr><td>Click a column header</td><td>Sorts by it; click again to reverse. Right-click: choose the columns.</td></tr>
-        <tr><td>Cog in the title bar</td><td>Settings: columns, tier colour bar, and whether a turn-in click opens the map.</td></tr>
+        <tr><td>Cog in the title bar</td><td>Settings: columns, tier colour bar, tooltips, minimap button, and whether a turn-in click opens the map.</td></tr>
         <tr><td>Click a price</td><td>At the Auction House: searches for the writ, the item or both.</td></tr>
         <tr><td>Shift-click a row</td><td>Links the writ in chat.</td></tr>
       </tbody>
@@ -394,7 +398,7 @@ footer .wrap { display: grid; gap: 10px; }
     <div class="kicker">FAQ</div>
     <h2>Craftsman's Writs questions, answered</h2>
     <details><summary>What are Craftsman's Writs in WoW Forever?</summary><p>Craftsman's Writs are profession quests in World of Warcraft: Forever. A writ asks for a crafted item; you turn the writ and the item in to a specific NPC for reputation. Journeyman writs give 75 reputation, Expert writs 125 and Artisan writs 200, before the Legacy perk Diplomat. Writs and the items they ask for can both be bought on the Auction House.</p></details>
-    <details><summary>Where do I turn in Craftsman's Writs?</summary><p>Each writ has its own turn-in NPC somewhere in Kalimdor or the Eastern Kingdoms, from Moonglade and Winterspring to Tanaris, the Hinterlands and Searing Gorge. Writs Ledger has the zone and coordinates for 130 of the 150 writs built in, learns the rest when you accept them, and sets a map waypoint on the turn-in with one click.</p></details>
+    <details><summary>Where do I turn in Craftsman's Writs?</summary><p>Each writ has its own turn-in NPC somewhere in Kalimdor or the Eastern Kingdoms, from Moonglade and Winterspring to Tanaris, the Hinterlands and Searing Gorge. Writs Ledger has the zone and coordinates for 140 of the 150 writs built in, learns the rest when you accept them, and sets a map waypoint on the turn-in with one click.</p></details>
     <details><summary>Which writ is the cheapest reputation?</summary><p>Sort the table by the <em>Writ + item</em> price: it adds the writ's price to the cost of all the items it asks for. Compare that with the tier's reputation, and filter to the zones on your route so you only buy writs you'll actually hand in.</p></details>
     <details><summary>Does Writs Ledger need Auctionator?</summary><p>Yes. Writs Ledger reads prices from Auctionator's saved scan data and uses Auctionator's Shopping tab for searches, so Auctionator must be installed and enabled.</p></details>
     <details><summary>Does it buy things automatically?</summary><p>No. The game requires a real click for every Auction House purchase, and Writs Ledger respects that. The Buy next button does the searching and shows the item and its price; each purchase is still your own click.</p></details>
@@ -422,7 +426,7 @@ footer .wrap { display: grid; gap: 10px; }
 <footer>
   <div class="wrap">
     <div><strong style="color:var(--text)">Writs Ledger</strong> by bootcut. Free and open source under the <a href="https://github.com/Bootcutter/Writs-Ledger/blob/main/LICENSE.md">GNU GPL v3.0</a>.</div>
-    <div>Built-in writ list and turn-in points adapted from <a href="https://github.com/emsw0rth/craftmanshelper">Craftman's Helper</a> by emsw0rth (GPL-3.0), which builds on <a href="https://github.com/Questie/Questie">QuestieDB</a> and Wowhead's Craftsman's Writs guide. 19 more turn-ins from <a href="https://github.com/ATTWoWAddon/AllTheThings">AllTheThings</a> (MIT).</div>
+    <div>Built-in writ list and turn-in points adapted from <a href="https://github.com/emsw0rth/craftmanshelper">Craftman's Helper</a> by emsw0rth (GPL-3.0), which builds on <a href="https://github.com/Questie/Questie">QuestieDB</a> and Wowhead's Craftsman's Writs guide. More turn-ins from <a href="https://github.com/ATTWoWAddon/AllTheThings">AllTheThings</a> (MIT); all points checked against both.</div>
     <div>Not made by or affiliated with Blizzard Entertainment or the Auctionator authors. World of Warcraft is a trademark of Blizzard Entertainment, Inc.</div>
   </div>
 </footer>
