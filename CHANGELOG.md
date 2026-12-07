@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- **Wider search**: the search box also finds the profession, tier, turn-in zone and NPC. Several words must all match: "tailoring tanaris" shows the Tailoring writs handed in in Tanaris. A small x in the box clears it.
+- **Minimap button**: click opens the writ table, right-click the settings, drag moves it around the minimap. Turn it off in the settings or with `/wledger minimap`.
+- **Keybinding**: Key Bindings > AddOns > Writs Ledger opens or closes the table.
+- **Tooltip settings**: "Writ tooltips" (the extra lines on Craftsman's Writs) and "Writ item note in tooltips" can each be turned off, in the cog menu or Options > AddOns > Writs Ledger.
+- **The built-in data always wins.** Turn-in points, counts and tiers from your own game now only fill gaps in the data; they no longer replace it. This fixes Desolace writs showing Mulgore: the addon had taken a quest marker seen from a neighbouring map as the turn-in. Markers off the edge of a map are now ignored too.
+- **140 of 150 turn-ins built in**, up from 130. The data was checked against Craftman's Helper 2.7.0 and AllTheThings: 128 of the 130 points agreed with both. Wicked Leather Bracers moved to the point both list.
+- **/wledger report** lists where your game showed something different from the data, and what it learned that the data lacks, to send to the author. A turn-in that differs says so in the row's tooltip.
+
 ## 0.6.1
 
 - Fixed: Buy next could show a writ or piece of gear as "x4" (with "usually" 4 times too high, so the Expensive warning never showed), and a purchase could count as several. The game's quantity for these auctions is not how many are in them; each one is now counted as one item.

@@ -150,6 +150,18 @@ local function ZoneKey(entry)
     return turnIn and ns.ZoneName(turnIn) or "Unknown"
 end
 
+-- Everything the search box looks in, lower case: the item, its professions,
+-- tier, turn-in zone and NPC.
+local function SearchText(entry)
+    local parts = { entry.item, ns.Profession(entry) or "", ns.Tier(entry) or "" }
+    local turnIn = ns.TurnIn(entry)
+    if turnIn then
+        parts[#parts + 1] = ns.ZoneName(turnIn) or ""
+        parts[#parts + 1] = turnIn.npc or ""
+    end
+    return table.concat(parts, "\n"):lower()
+end
+
 -- Turn-in zones grouped by continent, for the zone dropdown:
 -- { { name = continent, zones = { { name = zone, count = writs }, ... } }, ... }
 -- Kalimdor first, then Eastern Kingdoms, with a "Not learned yet" group
@@ -220,7 +232,14 @@ local function Matches(entry)
         local writOn, itemOn = ns.OnAHParts(entry)
         if not (writOn and itemOn) then return false end
     end
-    if state.text ~= "" and not entry.item:lower():find(state.text, 1, true) then return false end
+    if state.text ~= "" then
+        -- Every word must match one of: item, profession, tier, turn-in zone
+        -- or NPC ("tailoring tanaris" = Tailoring writs handed in in Tanaris).
+        local haystack = SearchText(entry)
+        for word in state.text:gmatch("%S+") do
+            if not haystack:find(word, 1, true) then return false end
+        end
+    end
     return true
 end
 
@@ -390,7 +409,7 @@ local function DrawRow(row, entry)
 
     local turnIn, source = ns.TurnIn(entry)
     if turnIn then
-        -- Confirmed in your own quest log: white; from the baseline data: pale.
+        -- Confirmed in your own quest log: white; from the data only: pale.
         local colour = source == "confirmed" and "|cffffffff" or "|cffd8d0b0"
         -- The map icon shows the turn-in is a button (map + waypoint).
         row.cells.turnIn:SetText(("%s %s%s|r |cffb0b0b0%.0f, %.0f|r"):format(MAP_ICON, colour, ns.ZoneName(turnIn),
@@ -609,10 +628,12 @@ local function ShowRowTooltip(row, click)
         local npc = turnIn.npc or (entry.turnIn and entry.turnIn.npc) or "the map marker"
         GameTooltip:AddLine(("Turn-in: %s, %s %.1f, %.1f"):format(npc, ns.ZoneName(turnIn),
             turnIn.x * 100, turnIn.y * 100), 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(("%s%s. Click the row to pin it on the map."):format(
-            continent and (continent .. ". ") or "",
-            source == "confirmed" and "Confirmed from your quest log" or "From the addon's data, not confirmed by you yet"),
-            0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(("%sClick the row to pin it on the map."):format(
+            continent and (continent .. ". ") or ""), 0.6, 0.6, 0.6, true)
+        -- Only worth a line when it needs attention.
+        if source == "differs" then
+            GameTooltip:AddLine("Your quest log showed another point: /wledger report", 1, 0.82, 0, true)
+        end
     else
         GameTooltip:AddLine("Turn-in: not known yet. Accept this writ once and it is learned.", 0.6, 0.6, 0.6, true)
     end
@@ -1008,22 +1029,38 @@ local SETTINGS = {
     { key = "openMap", label = "Open map on turn-in click",
       tip = "On: clicking a turn-in opens the world map with a waypoint there (this closes the Auction House "
           .. "if it is open). Off: it only sets the waypoint." },
+    { key = "tooltipWrits", option = true, label = "Writ tooltips",
+      tip = "Extra lines on Craftsman's Writs: tier, rep, what it asks for, turn-in and prices." },
+    { key = "tooltipItems", option = true, label = "Writ item note in tooltips",
+      tip = "The green \"Writ item\" note on items a writ of yours asks for, so you don't sell them." },
+    { key = "minimap", option = true, label = "Minimap button",
+      tip = "Click opens the writ table, right-click these settings, drag moves it. Also /wledger minimap." },
 }
 
 local settingChecks = {} -- every settings checkbox (menu and Options), kept in sync
 
+local OPTION_KEYS = {}
+for _, setting in ipairs(SETTINGS) do
+    if setting.option then OPTION_KEYS[setting.key] = true end
+end
+
 local function SettingValue(key)
     if key == "openMap" then return ns.OpenMapOnClick() end
+    if OPTION_KEYS[key] then return ns.Option(key) end
     return ns.ColumnSetting(key)
 end
 
 local function RefreshSettingChecks()
     for _, check in ipairs(settingChecks) do check:SetChecked(SettingValue(check.settingKey)) end
 end
+ns.RefreshSettingChecks = RefreshSettingChecks
 
 local function SetSetting(key, on)
     if key == "openMap" then
         ns.SetOpenMapOnClick(on)
+    elseif OPTION_KEYS[key] then
+        ns.SetOption(key, on)
+        if key == "minimap" and ns.UpdateMinimapButton then ns.UpdateMinimapButton() end
     else
         ns.SetColumnSetting(key, on)
         if frame then
@@ -1297,16 +1334,34 @@ local function CreateWindow()
     local searchHint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     searchHint:SetPoint("LEFT", 2, 0)
     searchHint:SetText("Search")
+    -- Small x inside the box's right end, shown while there is text: clears it.
+    search:SetTextInsets(0, 16, 0, 0)
+    local clear = CreateFrame("Button", nil, search)
+    clear:SetSize(14, 14)
+    clear:SetPoint("RIGHT", -2, 0)
+    clear:SetNormalTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+    clear:GetNormalTexture():SetAlpha(0.5)
+    clear:SetScript("OnEnter", function(self) self:GetNormalTexture():SetAlpha(1) end)
+    clear:SetScript("OnLeave", function(self) self:GetNormalTexture():SetAlpha(0.5) end)
+    clear:SetScript("OnClick", function()
+        search:SetText("")
+        search:ClearFocus()
+    end)
+    clear:Hide()
     search:SetScript("OnTextChanged", function(self)
         local text = self:GetText() or ""
         -- Hint first, so it hides even if the redraw below fails.
         searchHint:SetShown(text == "")
+        clear:SetShown(text ~= "")
         state.text = strtrim(text):lower()
         state.offset = 0
         ns.RefreshWindow()
     end)
     search:SetScript("OnEscapePressed", search.ClearFocus)
     search:SetScript("OnEnterPressed", search.ClearFocus)
+    SetSimpleTooltip(search, "Search",
+        "Item, profession, tier, turn-in zone or NPC. Several words must all match: "
+        .. "tailoring tanaris finds Tailoring writs handed in in Tanaris.", "ANCHOR_BOTTOM")
 
     local bothOnAH = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     bothOnAH:SetSize(22, 22)
@@ -1528,8 +1583,9 @@ local function CreateWindow()
     cog:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
     cog:SetScript("OnClick", function(self) ToggleColumnMenu(self, true) end)
     SetSimpleTooltip(cog, "Settings",
-        "Which columns to show, and whether a turn-in click opens the map. Also: right-click a column "
+        "Columns, tooltips, the minimap button and the map click. Also: right-click a column "
         .. "header, or Options > AddOns > Writs Ledger.", "ANCHOR_BOTTOM")
+    frame.cog = cog
 
     frame:SetScript("OnShow", function()
         frame:SetScale(ns.WindowScale())
@@ -1559,6 +1615,13 @@ end
 function ns.ToggleWindow()
     if not frame then CreateWindow() end
     frame:SetShown(not frame:IsShown())
+end
+
+-- Opens the window with its settings menu (minimap button right-click).
+function ns.OpenSettingsMenu()
+    if not frame then CreateWindow() end
+    if not frame:IsShown() then frame:Show() end
+    ToggleColumnMenu(frame.cog, true)
 end
 
 -- Window size ---------------------------------------------------------------------
@@ -1625,7 +1688,7 @@ local function CreateSettingsPanel()
     -- The same settings as the column menu (right-click a column header).
     local columnsTitle = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     columnsTitle:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -24)
-    columnsTitle:SetText("Columns and clicks")
+    columnsTitle:SetText("Settings")
     local last = AddSettingChecks(panel, columnsTitle, -4, -8, 260)
     local columnsNote = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     columnsNote:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 4, -8)
@@ -1847,6 +1910,33 @@ function ns.HideAHButton()
     ns.RefreshWindow()
 end
 
+-- /wledger report: where your game disagrees with the addon's data, and what
+-- it showed for writs the data has nothing on. Meant to be sent to the author.
+function ns.ReportDifferences()
+    local lines, checked = ns.Differences()
+    local differ, gaps = {}, {}
+    for _, line in ipairs(lines) do
+        if line.data then differ[#differ + 1] = line else gaps[#gaps + 1] = line end
+    end
+    if #lines == 0 then
+        ns.Report(("no differences: the %d writs your game has shown agree with the addon's data."):format(checked))
+        return
+    end
+    if #differ > 0 then
+        ns.Report(("%d differences from the addon's data. The data is still used:"):format(#differ))
+        for _, line in ipairs(differ) do
+            print(("  %s %s: data %s, game %s"):format(line.item, line.what, line.data, line.seen))
+        end
+    end
+    if #gaps > 0 then
+        ns.Report(("%d things the addon's data does not have:"):format(#gaps))
+        for _, line in ipairs(gaps) do
+            print(("  %s %s: %s"):format(line.item, line.what, line.seen))
+        end
+    end
+    ns.Report("please send these lines to the author on the addon's CurseForge or GitHub page.")
+end
+
 -- Slash command -------------------------------------------------------------------
 
 SLASH_WRITSLEDGER1 = "/wledger"
@@ -1858,6 +1948,8 @@ SlashCmdList.WRITSLEDGER = function(message)
     if command == "learn" then
         ns.LearnNow()
         ns.Report("re-read your bags and quest log.")
+    elseif command == "report" then
+        ns.ReportDifferences()
     elseif command == "lastbuy" then
         ns.ReportLastBuy()
     elseif command == "resetpos" then
@@ -1867,6 +1959,12 @@ SlashCmdList.WRITSLEDGER = function(message)
     elseif size then
         local scale = ns.ApplyWindowScale(tonumber(size) / 100)
         ns.Report(("window size %d%%."):format(scale * 100 + 0.5))
+    elseif command == "minimap" then
+        local on = not ns.Option("minimap")
+        ns.SetOption("minimap", on)
+        if ns.UpdateMinimapButton then ns.UpdateMinimapButton() end
+        if ns.RefreshSettingChecks then ns.RefreshSettingChecks() end
+        ns.Report(on and "minimap button shown." or "minimap button hidden. /wledger minimap shows it again.")
     elseif command == "size" then
         ns.Report(("window size is %d%%. Change it with /wledger size 80-150."):format(ns.WindowScale() * 100 + 0.5))
     else

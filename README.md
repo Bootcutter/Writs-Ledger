@@ -13,9 +13,9 @@ Website with every feature in detail and an FAQ: **[bootcutter.github.io/Writs-L
 Heading to Tanaris, or questing in the Hinterlands anyway? Pick those zones and Writs Ledger shows only the writs you turn in there.
 
 - **Zone filter.** The **Zones** button lists every turn-in zone, grouped by continent, with how many writs each has. Tick the zones on your route; a continent's box ticks all its zones at once.
-- **Turn-in points for 130 of the 150 writs** are built in, with zone and coordinates. The rest are learned the first time you accept them.
+- **Turn-in points for 140 of the 150 writs** are built in, with zone and coordinates, checked against two other writ databases. The rest are learned the first time you accept them. Where the built-in data has a point, it is always the one shown.
 - **One click to the map.** Click a turn-in to open the world map with a waypoint on the spot. Click anywhere else on the row to set the waypoint without opening the map.
-- **The tooltip names the NPC.** In the Turn-in column, white means your own quest log confirmed the spot; pale means it comes from the built-in data.
+- **The tooltip names the NPC.** In the Turn-in column, white means your own quest log confirmed the spot; pale means it comes from the built-in data and you have not had that writ yet.
 
 ## A shopping list that buys for you, one click at a time
 
@@ -41,23 +41,26 @@ Every purchase is your own click; the game doesn't allow buying without one.
 - **Prices from Auctionator's saved data,** so the table works anywhere, even away from the Auction House. Prices older than today are grey and show their age in days. If the writ or its item wasn't on the Auction House in the last scan, the price is red and the line is tinted red. Tick **Only both on AH** to hide those lines.
 - **Click a price to buy it.** At the Auction House the prices are buttons: the writ's price, the item's price or the **Writ + item** price opens Auctionator's Shopping tab with an exact search for that part.
 - **Auctionator Full Scan button.** Starts Auctionator's full scan from the table and shows its progress ("Auctionator scanning... 42%"). Buying is paused while it runs, so a search can't cut the scan short.
-- **More filters and sorting.** Filter by tier, profession, "Only what I have", "Hide done today" and name. Click a column header to sort; the sorted column is highlighted, with an arrow for the direction.
+- **More filters and sorting.** Filter by tier, profession, "Only what I have" and "Hide done today", and search by item, profession, tier, turn-in zone or NPC ("tailoring tanaris": every word must match). Click a column header to sort; the sorted column is highlighted, with an arrow for the direction.
 - **Choose your columns.** Click the cog in the title bar, right-click any column header, or go to Options > AddOns > Writs Ledger, to hide the Profession column, the Have columns, or the full price breakdown. With full prices off there is one **Price** column, writ and items together: all you need if you buy through the shopping list. The window narrows to fit, and without the Profession column the Profession button goes too.
 - **Your progress.** The **Have:** columns show whether you carry the writ and how many of its items you have (bank included). The **Done** column, right after the name, checks the writs this character has turned in today and dims their whole row. The bottom line shows when the daily reset is.
-- **Writ tooltips.** Hover a Craftsman's Writ anywhere (bags, Auction House, chat links) to see its tier and reputation, the requested item and how many you have, the turn-in and the price. Items a writ of yours asks for are marked **Writ item**, so you don't sell them by accident.
+- **Writ tooltips.** Hover a Craftsman's Writ anywhere (bags, Auction House, chat links) to see its tier and reputation, the requested item and how many you have, the turn-in and the price. Items a writ of yours asks for are marked **Writ item**, so you don't sell them by accident. Both can be turned off in the settings.
 
 ## Getting started
 
 1. Install **Auctionator** and **Writs Ledger**.
 2. Go to an Auction House and click **Auctionator Full Scan** in the table, or run a scan from Auctionator. Prices appear once the scan has finished.
-3. Type `/wledger`, or click the **Writs Ledger** button on top of the Auction House window.
+3. Type `/wledger`, click the minimap button, or click the **Writs Ledger** button on top of the Auction House window. You can also set a key in Key Bindings > AddOns > Writs Ledger.
 
 ## Commands and clicks
 
 | Action | Result |
 |---|---|
 | `/wledger` | Opens or closes the table. `/writsledger` and the old `/awrits` work too. |
+| `/wledger minimap` | Shows or hides the minimap button. |
+| Minimap button | Click opens the table, right-click opens the settings, drag moves it around the minimap. |
 | `/wledger learn` | Reads your bags and quest log again. |
+| `/wledger report` | Lists where your game showed something different from the built-in data, and turn-ins it learned that the data lacks. Please send these lines in. |
 | `/wledger lastbuy` | Shows the last Auction House purchase line and how it was read (for bug reports). |
 | `/wledger resetpos` | Moves the table back to the centre of the screen. It otherwise opens where you left it. |
 | `/wledger size 120` | Sets the text and window size, from 80 to 150%. Also in **Options > AddOns > Writs Ledger** and with the **A- / A+** buttons in the window's title bar. |
@@ -69,7 +72,7 @@ Every purchase is your own click; the game doesn't allow buying without one.
 | Shopping list: click / right-click a line | Searches for that item / takes the writ off the list. |
 | Click a price (at the AH) | Searches Auctionator's Shopping tab for the writ, the item or both. |
 | Click a column header | Sorts by that column; click again to reverse it. Writs without a price always come last. |
-| Cog in the title bar, or right-click a column header | Chooses the columns (Profession, Have, full prices), the tier colour bar, and whether a turn-in click opens the map. |
+| Cog in the title bar, or right-click a column header | Chooses the columns (Profession, Have, full prices), the tier colour bar, whether a turn-in click opens the map, the tooltip lines and the minimap button. |
 | Shift-click a row | Links the writ in chat. |
 
 ## Good to know
@@ -89,7 +92,7 @@ Please report problems in the comments on this project's page. Include the Lua e
 
 ## License and credits
 
-Thanks to **emsw0rth**, author of [Craftman's Helper](https://github.com/emsw0rth/craftmanshelper). The built-in writ list and turn-in points (in Data.lua) are adapted from Craftman's Helper 1.10.3, Copyright (C) 2026 Emsworth, licensed under the GNU GPL v3.0. They have been reformatted for this addon. Craftman's Helper builds on:
+Thanks to **emsw0rth**, author of [Craftman's Helper](https://github.com/emsw0rth/craftmanshelper). The built-in writ list and turn-in points (in Data.lua) are adapted from Craftman's Helper 1.10.3 and checked against 2.7.0, Copyright (C) 2026 Emsworth, licensed under the GNU GPL v3.0. They have been reformatted for this addon. Craftman's Helper builds on:
 
 - [QuestieDB](https://github.com/Questie/Questie) (GPL-3.0): turn-in NPCs and coordinates.
 - [Wowhead's Craftsman's Writs guide](https://www.wowhead.com/forever/guide/professions/craftsmans-writs-overview-recipes-rewards) and its quest and NPC pages: the list of writs and some Expert and Artisan turn-in NPCs.

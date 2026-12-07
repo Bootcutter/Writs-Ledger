@@ -1,6 +1,8 @@
 local addonName, ns = ...
 
--- Learns what the seed data does not have, from things you already do:
+-- Learns what the seed data does not have, from things you already do.
+-- Data.lua always wins where it has a value: what is seen here only fills its
+-- gaps, and a disagreement is kept for /wledger report, never shown instead.
 --   bags       -> item IDs of writs and requested items, what you own, writ tiers
 --   AH results -> item IDs of writs and requested items seen in any search
 --   quest window (right-clicking a writ) -> requested count
@@ -477,7 +479,12 @@ local function MarkerOnMap(questID, mapID)
     for _, quest in ipairs(quests) do
         if Plain(quest.questID) == questID then
             local x, y = Plain(quest.x), Plain(quest.y)
-            if type(x) == "number" and type(y) == "number" then return x, y end
+            -- Positions outside 0-1 are markers projected from another map
+            -- (e.g. a Desolace turn-in seen from Mulgore), not on this one.
+            if type(x) == "number" and type(y) == "number"
+                and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+                return x, y
+            end
         end
     end
 end
@@ -488,6 +495,11 @@ end
 -- `expectedMapID` (the Data.lua turn-in map, if any) breaks ties.
 local function FindQuestLocation(questID, expectedMapID)
     if not (C_QuestLog and C_QuestLog.GetQuestsOnMap) then return end
+    -- The map Data.lua names, when the marker is on it.
+    if expectedMapID then
+        local x, y = MarkerOnMap(questID, expectedMapID)
+        if x then return expectedMapID, x, y end
+    end
     -- The map the game files the quest under, when the client says.
     if C_QuestLog.GetQuestUiMapID then
         local ok, questMap = pcall(C_QuestLog.GetQuestUiMapID, questID)
@@ -542,7 +554,10 @@ local function LearnTurnIns()
                 method = ns.TURN_IN_METHOD,
             }
             changed = true
-            ns.Report(("confirmed the turn-in for %s: %s %.1f, %.1f"):format(item, learned.turnIn.zone, x * 100, y * 100))
+            local _, source = ns.TurnIn(entry or { item = item })
+            if source == "confirmed" then
+                ns.Report(("confirmed the turn-in for %s: %s %.1f, %.1f"):format(item, learned.turnIn.zone, x * 100, y * 100))
+            end
         end
     end)
     for item in pairs(active) do

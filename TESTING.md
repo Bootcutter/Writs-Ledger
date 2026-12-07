@@ -63,3 +63,18 @@
 ## 0.6.1
 
 - [ ] Buy next on a writ: the box shows no "x4"-style count, "usually" is one writ's usual price, and after buying the writ line shows 1 in the mail, not more.
+
+## 0.7.0
+
+- [ ] Search "tanaris": only writs handed in in Tanaris. "tailoring tanaris": only Tailoring ones there. "artisan": the purple ones. An NPC name (from a turn-in tooltip) finds its writs. "elixir": still finds by item name. Hover the box: the tooltip explains it. 2026-12-07: "tanaris" OK; the rest still open.
+- [ ] Search box: a small x shows at its right end once you type; hover brightens it, click empties the box and the full list is back. Long text does not run under the x.
+- [ ] Minimap button sits on the minimap's edge with the writ scroll icon (a plain scroll if the icon isn't known yet). Click: the table opens/closes. Right-click: the table opens with the settings menu under the cog. Drag: it slides around the edge; /reload keeps the place. Hover: Click / Right-click / Drag lines. 2026-12-07: the button shows; click, right-click, drag and /reload still open.
+- [ ] Settings menu (cog) and Options > AddOns > Writs Ledger list Writ tooltips, Writ item note in tooltips and Minimap button; the menu is tall enough, nothing overlaps. Unticking Minimap button hides it at once; `/wledger minimap` brings it back and ticks the box again.
+- [ ] Writ tooltips off: a Craftsman's Writ tooltip has no Writs Ledger lines. Writ item note off: a requested item has no "Writ item" note. Each on again: lines back.
+- [ ] Key Bindings > AddOns: "Writs Ledger" with "Open or close the writ table"; bind a key, it toggles the table.
+- [ ] Desolace writs (e.g. Guardian Cloak, Shadoweave Gloves, Inlaid Mithril Cylinder): Zone column says Desolace, not Mulgore, also after /reload. Pick one up while standing in Mulgore or Thunder Bluff: chat reports "confirmed the turn-in ... Desolace", and the zone stays Desolace. 2026-12-07: no writs show Mulgore any more; picking one up in Mulgore still open.
+- [ ] `/wledger report`: "no differences" or a list of "data ..., game ..." lines, then lines for things the data lacks. Nothing in parentheses, every line readable.
+- [ ] A writ whose quest log point differs from the data (if any shows in the report): the row shows the data's zone, pale; its tooltip says the quest log showed another point.
+- [ ] New built-in turn-ins, when one of these writs comes up: Dark Iron Bomb, Ebon Shiv, Field Repair Bot 74A (map 2482 opens Mount Hyjal, checked 2026-12-07; the NPC still needs the quest marker), Frostsaber Boots, Ghostweave Vest (a tombstone in Western Plaguelands), Gnomish Alarm-O-Bot, Goblin Jumper Cables XL, Imperial Plate Chest, Lifelike Mechanical Toad, Radiant Circlet. The quest marker should agree with the row.
+- [x] Wicked Leather Bracers: turn-in now Eastern Plaguelands 71.8, 50.3; the quest marker should be there. 2026-12-07: opens at Light's Hope Chapel.
+- [x] Phoenix Pants: we keep Alterac Mountains 80.5, 66.9 (AllTheThings says 80.2, 62.6). Check where the marker is. 2026-12-07: Bath'rah, where the Whirlwind Axe quest is handed in; our point is right.

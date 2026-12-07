@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="WRITSLEDGER_TOGGLE" header="WRITSLEDGER" category="ADDONS">
+        WritsLedger_ToggleWindow()
+    </Binding>
+</Bindings>

@@ -131,6 +131,7 @@ local function OnItemTooltip(tooltip, itemID)
     local entry, isWrit = EntryForItemID(itemID)
     if not entry then return end
     if not isWrit and not WritInPlay(entry) then return end
+    if not ns.Option(isWrit and "tooltipWrits" or "tooltipItems") then return end
     -- "Wild Leather Helmet of Agility" has the plain helmet's item ID, but no
     -- writ asks for it: only the exact item gets the note.
     if not isWrit then

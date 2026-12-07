@@ -110,9 +110,10 @@ function ns.InitializeDatabase()
 end
 
 -- Turn-ins learned before 0.2.1 could be a step on the route (e.g. a point in
--- Dun Morogh for a Searing Gorge writ). Drop those that disagree with Data.lua;
+-- Dun Morogh for a Searing Gorge writ), and before 0.7.0 a marker projected
+-- onto another map (Mulgore for a Desolace writ). Drop those that disagree with Data.lua;
 -- they are learned again, correctly, the next time the writ is in your log.
-ns.TURN_IN_METHOD = 2
+ns.TURN_IN_METHOD = 3
 function ns.DropRouteTurnIns()
     for item, learned in pairs(db.writs) do
         local turnIn = type(learned) == "table" and learned.turnIn
@@ -140,8 +141,9 @@ end
 function ns.WritName(entry) return ns.WRIT_PREFIX .. entry.item end
 
 function ns.Tier(entry)
+    if entry.tier then return entry.tier end
     local learned = ns.Learned(entry.item)
-    return learned and learned.tier or entry.tier
+    return learned and learned.tier
 end
 
 -- List of professions (some writs accept either of two), or an empty list.
@@ -159,16 +161,71 @@ end
 -- Requested count and whether it is known (seen in-game or in the data).
 function ns.Count(entry)
     local learned = ns.Learned(entry.item)
-    local count = learned and learned.count or entry.count
+    local count = entry.count or (learned and learned.count)
     return count, count ~= nil
 end
 
--- Turn-in point and its source: "confirmed" (from your own quest log) or
--- "data" (baseline in Data.lua). nil when not known.
+-- Two turn-in points are the same: same map, within 3% of its width.
+local function SameTurnIn(a, b)
+    if a.mapID ~= b.mapID then return false end
+    local dx, dy = (a.x or 0) - (b.x or 0), (a.y or 0) - (b.y or 0)
+    return dx * dx + dy * dy <= 0.03 * 0.03
+end
+
+-- Turn-in point and its source. Data.lua always wins when it has a point;
+-- what your quest log showed only fills gaps. Sources:
+--   "confirmed" your quest log showed this point (agreeing with the data, or
+--               for a writ the data has no point for)
+--   "data"      from Data.lua, not seen in your quest log yet
+--   "differs"   from Data.lua, but your quest log showed another point
+--               (listed by /wledger report)
+-- nil when not known.
 function ns.TurnIn(entry)
     local learned = ns.Learned(entry.item)
-    if learned and learned.turnIn then return learned.turnIn, "confirmed" end
-    if entry.turnIn then return entry.turnIn, "data" end
+    local seen = learned and learned.turnIn
+    if entry.turnIn then
+        if not seen then return entry.turnIn, "data" end
+        return entry.turnIn, SameTurnIn(seen, entry.turnIn) and "confirmed" or "differs"
+    end
+    if seen then return seen, "confirmed" end
+end
+
+-- What the game showed that disagrees with Data.lua, and what it showed for
+-- writs Data.lua knows nothing about. Each line: { item, what, data, seen }
+-- (data is nil for a gap). Sorted by item.
+local function PointText(turnIn)
+    return ("%s %.1f, %.1f"):format(ns.ZoneName(turnIn), (turnIn.x or 0) * 100, (turnIn.y or 0) * 100)
+end
+function ns.Differences()
+    local lines, checked = {}, 0
+    for _, entry in ipairs(ns.writs) do
+        local learned = ns.Learned(entry.item)
+        if type(learned) == "table" then
+            checked = checked + 1
+            local function Compare(what, data, seen, same)
+                if seen == nil then return end
+                if data == nil then
+                    lines[#lines + 1] = { item = entry.item, what = what, seen = seen }
+                elseif not same then
+                    lines[#lines + 1] = { item = entry.item, what = what, data = data, seen = seen }
+                end
+            end
+            Compare("tier", entry.tier, learned.tier, entry.tier == learned.tier)
+            Compare("count", entry.count and tostring(entry.count), learned.count and tostring(learned.count),
+                entry.count == learned.count)
+            if learned.quest and entry.quest ~= learned.quest then
+                Compare("quest", entry.quest and tostring(entry.quest), tostring(learned.quest), false)
+            end
+            local seen = type(learned.turnIn) == "table" and learned.turnIn
+            Compare("turn-in", entry.turnIn and PointText(entry.turnIn), seen and PointText(seen),
+                seen and entry.turnIn and SameTurnIn(seen, entry.turnIn))
+        end
+    end
+    table.sort(lines, function(a, b)
+        if a.item ~= b.item then return a.item < b.item end
+        return a.what < b.what
+    end)
+    return lines, checked
 end
 
 -- Zone name of a turn-in (saved, or from the map).
@@ -600,6 +657,31 @@ end
 
 function ns.SetOpenMapOnClick(value)
     if db then db.openMap = value and true or false end
+end
+
+-- On/off options, all on by default (account-wide, db.options):
+--   tooltipWrits = extra lines on Craftsman's Writ tooltips
+--   tooltipItems = the "Writ item" note on items a writ asks for
+--   minimap      = the minimap button
+function ns.Option(key)
+    local options = db and type(db.options) == "table" and db.options
+    return not options or options[key] ~= false
+end
+
+function ns.SetOption(key, on)
+    if not db then return end
+    db.options = type(db.options) == "table" and db.options or {}
+    db.options[key] = on and true or false
+end
+
+-- The minimap button's place: degrees around the minimap (0 = right, 90 = top).
+function ns.MinimapAngle()
+    local angle = db and db.minimapAngle
+    return type(angle) == "number" and angle or 200
+end
+
+function ns.SetMinimapAngle(angle)
+    if db then db.minimapAngle = angle end
 end
 
 -- Auctionator keeps one price database per AH (on Forever: ruleset + faction,
