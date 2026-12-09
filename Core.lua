@@ -52,6 +52,7 @@ local seedIDs = {}   -- name -> item ID, from the seed data
 -- shopping list all use one name. Only capitals are ignored: "X of Agility"
 -- is still a different name from "X".
 local byLower = {} -- lower-case name -> our spelling (requested items and writ names)
+local namesByID, localized, aliases = {}, {}, {}
 
 function ns.CanonicalName(name)
     if type(name) ~= "string" then return name end
@@ -67,8 +68,13 @@ local function AddWrit(seed)
     ns.writsByItem[seed.item] = seed
     byLower[seed.item:lower()] = seed.item
     byLower[(ns.WRIT_PREFIX .. seed.item):lower()] = ns.WRIT_PREFIX .. seed.item
-    if seed.writID then seedIDs[ns.WRIT_PREFIX .. seed.item] = seed.writID end
-    if seed.itemID then seedIDs[seed.item] = seed.itemID end
+    if seed.writID then
+        local name = ns.WRIT_PREFIX .. seed.item
+        seedIDs[name], namesByID[seed.writID] = seed.writID, name
+    end
+    if seed.itemID then
+        seedIDs[seed.item], namesByID[seed.itemID] = seed.itemID, seed.item
+    end
     return seed
 end
 ns.AddWrit = AddWrit
@@ -106,6 +112,12 @@ function ns.InitializeDatabase()
     end
     -- Writs learned in-game that the seed list does not have.
     for item in pairs(db.writs) do AddWrit(item) end
+    for name, id in pairs(db.ids) do
+        local canonical = ns.CanonicalName(name)
+        if byLower[name:lower()] and type(id) == "number" and not namesByID[id] then
+            namesByID[id] = canonical
+        end
+    end
     ns.DropRouteTurnIns()
 end
 
@@ -358,6 +370,9 @@ end
 function ns.RememberID(name, itemID)
     if not db or type(name) ~= "string" or type(itemID) ~= "number" then return end
     db.ids[name] = itemID
+    if byLower[name:lower()] and not namesByID[itemID] then
+        namesByID[itemID] = ns.CanonicalName(name)
+    end
 end
 
 -- Item ID for an item name: saved, or from the item cache (works once the game
@@ -375,6 +390,38 @@ function ns.ItemID(name)
         end
     end
     return id
+end
+
+-- Keep saved selections and counts keyed by the catalog name. Only translate
+-- at the boundary with the localized client.
+function ns.LocalizedItemName(name)
+    if GetLocale() == "enUS" or GetLocale() == "enGB" then return name end
+    local id = ns.ItemID(name)
+    if not id then return nil end
+    if localized[id] then return localized[id] end
+    local localName = C_Item.GetItemNameByID(id)
+    if not ns.IsSecret(localName) and type(localName) == "string" and localName ~= "" then
+        localized[id] = localName
+        if namesByID[id] then aliases[localName] = namesByID[id] end
+        return localName
+    end
+    C_Item.RequestLoadItemDataByID(id)
+end
+
+function ns.CanonicalItemName(name, id)
+    local canonical = id and namesByID[id]
+    if canonical then
+        local localName = ns.LocalizedItemName(canonical)
+        if not localName then return nil, true end
+        if name == localName then return canonical end
+    end
+    if type(name) ~= "string" then return name end
+    if not id and aliases[name] then return aliases[name] end
+    return ns.CanonicalName(name)
+end
+
+function ns.CanonicalNameByID(id)
+    return namesByID[id]
 end
 
 -- "|T<icon>:14:14|t " for an item name (edges cropped), or "" while its ID or
@@ -550,21 +597,23 @@ end
 
 -- After a bag scan: what reached the bags is no longer on its way. Items
 -- used up meanwhile lower the base, so a later delivery still counts.
-function ns.UpdateOnWay()
+function ns.UpdateOnWay(unresolved)
     local onWay = CharacterTable("onWay")
     if not onWay then return end
     for name, pending in pairs(onWay) do
-        if type(pending) ~= "table" then
-            onWay[name] = nil
-        else
-            local bags = ns.owned[name] or 0
-            if bags < pending.base then pending.base = bags end
-            local arrived = bags - pending.base
-            if arrived > 0 then
-                pending.n = pending.n - arrived
-                pending.base = bags
+        if not (unresolved and unresolved[name]) then
+            if type(pending) ~= "table" then
+                onWay[name] = nil
+            else
+                local bags = ns.owned[name] or 0
+                if bags < pending.base then pending.base = bags end
+                local arrived = bags - pending.base
+                if arrived > 0 then
+                    pending.n = pending.n - arrived
+                    pending.base = bags
+                end
+                if pending.n <= 0 then onWay[name] = nil end
             end
-            if pending.n <= 0 then onWay[name] = nil end
         end
     end
 end
@@ -807,7 +856,17 @@ function ns.Buy(names)
         Report("this Auctionator version has no search API.")
         return
     end
-    local ok, err = pcall(api.MultiSearchExact, CALLER, names)
+    local terms, missing = {}, false
+    for i, name in ipairs(names) do
+        local term = ns.LocalizedItemName(name)
+        if not term then missing = true end
+        terms[i] = term
+    end
+    if missing then
+        Report("localized names unavailable; try the search again.")
+        return
+    end
+    local ok, err = pcall(api.MultiSearchExact, CALLER, terms)
     if not ok then Report("search failed: " .. tostring(err)) end
 end
 
@@ -831,11 +890,20 @@ function ns.ExportToAuctionator(items)
         Report("Auctionator is still scanning. Save the list when it says \"Finished processing\"; it would search right away and cut the scan short.")
         return
     end
-    local searchStrings = {}
+    local searchStrings, missing = {}, false
     for _, item in ipairs(items) do
-        local ok, text = pcall(api.ConvertToSearchString, CALLER,
-            { searchString = item.name, isExact = true, quantity = item.quantity })
-        searchStrings[#searchStrings + 1] = ok and type(text) == "string" and text or item.name
+        local term = ns.LocalizedItemName(item.name)
+        if term then
+            local ok, text = pcall(api.ConvertToSearchString, CALLER,
+                { searchString = term, isExact = true, quantity = item.quantity })
+            searchStrings[#searchStrings + 1] = ok and type(text) == "string" and text or term
+        else
+            missing = true
+        end
+    end
+    if missing then
+        Report("localized names unavailable; try the export again.")
+        return
     end
     local ok, err = pcall(api.CreateShoppingList, CALLER, ns.AUCTIONATOR_LIST, searchStrings)
     if not ok then

@@ -74,12 +74,16 @@ local changed = false
 
 -- Item IDs worth a name lookup in AH results (see Interesting below).
 local knownIDs, knownCount = {}, -1
+local ItemNameByID
 
 -- Records an item seen anywhere (bags, AH). Returns the writ's requested item
 -- name if it is a writ.
 local function Consider(name, itemID)
     if type(name) ~= "string" or type(itemID) ~= "number" then return end
-    name = ns.CanonicalName(name) -- our spelling (the game's may differ in capitals)
+    local pending
+    name, pending = ns.CanonicalItemName(name, itemID)
+    if pending then ItemNameByID(itemID); return end
+    if type(name) ~= "string" then return end
     if name:sub(1, #PREFIX) == PREFIX then
         local item = name:sub(#PREFIX + 1)
         if not ns.writsByItem[item] then
@@ -100,7 +104,7 @@ end
 -- Names not cached yet: retried when the item data arrives.
 local pendingIDs = {}
 
-local function ItemNameByID(itemID)
+ItemNameByID = function(itemID)
     local name
     if C_Item and C_Item.GetItemNameByID then
         local ok, value = pcall(C_Item.GetItemNameByID, itemID)
@@ -141,14 +145,16 @@ local function ConsiderID(itemID)
     if type(itemID) ~= "number" or not Interesting(itemID) then return end
     Consider(ItemNameByID(itemID), itemID)
 end
+local bagsReady = true
+local bagsUnresolved = {}
 
 -- Bags -------------------------------------------------------------------------
 
 local BankContainers -- defined below (Bank)
 
 local function ScanBags()
-    if not C_Container or not C_Container.GetContainerNumSlots then return end
-    local owned = {}
+    if not C_Container or not C_Container.GetContainerNumSlots then bagsReady = false; return end
+    local owned, unresolved, unresolvedNames = {}, {}, {}
     local lastBag = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 1)
     -- The bag after the regular bags is the reagent bag where there is one; on
     -- a client without, it is the first bank bag (readable while the bank is
@@ -161,8 +167,16 @@ local function ScanBags()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
                 local link = info.hyperlink
-                local name = ns.CanonicalName(NameFromLink(link))
+                local name = NameFromLink(link)
                 local id = Plain(info.itemID) or IDFromLink(link)
+                local pending
+                name, pending = ns.CanonicalItemName(name, id)
+                if pending then
+                    unresolved[id] = true
+                    local canonical = ns.CanonicalNameByID(id)
+                    if canonical then unresolvedNames[canonical] = true end
+                    ItemNameByID(id)
+                end
                 if name and id then
                     Consider(name, id)
                     local count = Plain(info.stackCount)
@@ -171,11 +185,15 @@ local function ScanBags()
             end
         end
     end
+    for name in pairs(unresolvedNames) do owned[name] = ns.owned[name] end
+    bagsUnresolved = unresolved
+    bagsReady = true
     ns.owned = owned
     -- Bought items reaching the bags are no longer "in the mail". Not in the
     -- first seconds after login, while the bags may still be loading.
-    if ns.bagsSettled then ns.UpdateOnWay() end
+    if ns.bagsSettled then ns.UpdateOnWay(unresolvedNames) end
     changed = true -- the Have column follows the bags
+    return true
 end
 
 -- Auction House purchases ------------------------------------------------------
@@ -188,6 +206,7 @@ local CHAT_GRACE = 30 -- seconds after closing the AH that a purchase line still
 local DUPLICATE_WINDOW = 10
 local ahClosedAt
 local recentBuys = {} -- name -> list of unmatched reports { t, n, via }, oldest first
+local pendingPurchases = {}
 
 -- Is this name a writ or a requested item?
 local function Tracked(name)
@@ -197,10 +216,22 @@ local function Tracked(name)
     return ns.writsByItem[name] ~= nil
 end
 
-local function RecordPurchase(name, count, via)
+local function RecordPurchase(name, count, via, itemID, receivedAt)
+    if not name and itemID then name = ItemNameByID(itemID) end
+    local original = name
+    local pending
+    name, pending = ns.CanonicalItemName(name, itemID)
+    if not itemID and name then itemID = ns.ItemID(name) end
+    if pending or not bagsReady or bagsUnresolved[itemID] then
+        pendingPurchases[#pendingPurchases + 1] = {
+            name = original, count = count, via = via, itemID = itemID, receivedAt = receivedAt or GetTime(),
+        }
+        if pending then ItemNameByID(itemID) end
+        return
+    end
     name = ns.CanonicalName(name)
     if not Tracked(name) or type(count) ~= "number" or count < 1 then return end
-    local now = GetTime()
+    local now = receivedAt or GetTime()
     local reports = recentBuys[name] or {}
     recentBuys[name] = reports
     for index = #reports, 1, -1 do
@@ -221,6 +252,15 @@ local function RecordPurchase(name, count, via)
     reports[#reports + 1] = { t = now, n = count, via = via }
     ns.AddOnWay(name, count)
     changed = true
+end
+
+local function FlushPendingPurchases()
+    if not bagsReady then return end
+    local purchases = pendingPurchases
+    pendingPurchases = {}
+    for _, purchase in ipairs(purchases) do
+        RecordPurchase(purchase.name, purchase.count, purchase.via, purchase.itemID, purchase.receivedAt)
+    end
 end
 
 -- Bank ---------------------------------------------------------------------------
@@ -255,7 +295,7 @@ end
 
 local function ScanBank()
     if not bankOpen or not C_Container or not C_Container.GetContainerNumSlots then return end
-    local counts, totalSlots = {}, 0
+    local counts, totalSlots, unresolved = {}, 0, false
     for _, bag in ipairs(BankContainers()) do
         local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
         slots = ok and type(Plain(slots)) == "number" and slots or 0
@@ -264,8 +304,11 @@ local function ScanBank()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
                 local link = info.hyperlink
-                local name = ns.CanonicalName(NameFromLink(link))
+                local name = NameFromLink(link)
                 local id = Plain(info.itemID) or IDFromLink(link)
+                local pending
+                name, pending = ns.CanonicalItemName(name, id)
+                if pending then unresolved = true; ItemNameByID(id) end
                 if name and id then Consider(name, id) end
                 if Tracked(name) then
                     local count = Plain(info.stackCount)
@@ -276,7 +319,7 @@ local function ScanBank()
     end
     -- No slots at all: the bank is not loaded (yet). Keep the saved list
     -- rather than wipe it.
-    if totalSlots == 0 then return end
+    if totalSlots == 0 or unresolved then return end
     ns.SetBankContents(counts)
     changed = true
 end
@@ -326,11 +369,14 @@ if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.PlaceBid then
         if type(buyout) == "number" and type(price) == "number" and price < buyout then return end -- a bid, not a buy
         local name = NameFromLink(info.itemLink)
         if not name and info.itemKey then name = ItemNameByID(info.itemKey.itemID) end
-        if not Tracked(name) then return end
+        local id = IDFromLink(info.itemLink) or (info.itemKey and Plain(info.itemKey.itemID))
+        local canonical, pending = ns.CanonicalItemName(name, id)
+        if not pending and not Tracked(canonical) then return end
+        name = canonical or name
         pendingBid = {
             -- One item per auction (Forever's `quantity` here is not the
             -- auction's size: see BuyNext.lua).
-            auctionID = auctionID, name = name, n = 1,
+            auctionID = auctionID, name = name, itemID = id, n = 1,
             money = GetMoney and GetMoney() or 0, t = GetTime(),
         }
     end)
@@ -349,7 +395,7 @@ local function ConfirmBid(auctionID)
         return
     end
     pendingBid = nil
-    RecordPurchase(bid.name, type(bid.n) == "number" and bid.n or 1, "bid")
+    RecordPurchase(bid.name, type(bid.n) == "number" and bid.n or 1, "bid", bid.itemID)
 end
 
 -- The last "You won an auction" line and how it was read (/wledger lastbuy).
@@ -371,11 +417,13 @@ local function OnChatLine(text, source)
     if type(text) ~= "string" then return end
     local name, count = ParseAuctionWon(text)
     if not name then return end
+    local id = IDFromLink(text)
+    local canonical = ns.CanonicalItemName(name, id)
     local now = GetTime()
     if text == lastLine and now == lastLineAt then return end
     lastLine, lastLineAt = text, now
-    lastWon = { text = text, name = name, count = count, tracked = Tracked(name), source = source }
-    RecordPurchase(name, count, "chat")
+    lastWon = { text = text, name = canonical or name, count = count, tracked = Tracked(canonical), source = source }
+    RecordPurchase(name, count, "chat", id)
     Flush()
 end
 
@@ -610,6 +658,7 @@ TryRegister("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
 TryRegister("ITEM_SEARCH_RESULTS_UPDATED")
 TryRegister("COMMODITY_SEARCH_RESULTS_UPDATED")
 TryRegister("GET_ITEM_INFO_RECEIVED")
+TryRegister("ITEM_DATA_LOAD_RESULT")
 TryRegister("QUEST_DETAIL")
 TryRegister("QUEST_ACCEPTED")
 TryRegister("QUEST_LOG_UPDATE")
@@ -654,11 +703,11 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         QueueQuestLogScan(3)
         C_Timer.After(10, function()
             ns.bagsSettled = true
-            ScanBags()
+            if ScanBags() then FlushPendingPurchases() end
             Flush()
         end)
     elseif event == "BAG_UPDATE_DELAYED" then
-        ScanBags()
+        if ScanBags() then FlushPendingPurchases() end
         ScanBank() -- bank bags and tabs (only while the bank is open)
     elseif event == "BANKFRAME_OPENED" then
         bankOpen = true
@@ -694,7 +743,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         local pending = pendingCommodity
         pendingCommodity = nil
         if not pending or event == "COMMODITY_PURCHASE_FAILED" then return end
-        RecordPurchase(ItemNameByID(pending.itemID), pending.n, "commodity")
+        RecordPurchase(ItemNameByID(pending.itemID), pending.n, "commodity", pending.itemID)
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         ScanLegacyResults()
     elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
@@ -705,11 +754,16 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         ConsiderID(type(arg1) == "table" and arg1.itemID or nil)
     elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
         ConsiderID(arg1)
-    elseif event == "GET_ITEM_INFO_RECEIVED" then
+    elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
         if type(arg1) ~= "number" or not pendingIDs[arg1] then return end
         pendingIDs[arg1] = nil
         -- Failed loads (no such item) are not requested again.
-        if arg2 ~= false then ConsiderID(arg1) end
+        if arg2 ~= false then
+            ConsiderID(arg1)
+            local ready = ScanBags()
+            ScanBank()
+            if ready then FlushPendingPurchases() end
+        end
     elseif event == "QUEST_DETAIL" then
         LearnFromQuestDetail()
     elseif event == "QUEST_ACCEPTED" then
