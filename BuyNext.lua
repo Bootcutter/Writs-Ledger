@@ -280,8 +280,17 @@ local function CanAfford(amount)
     return not GetMoney or (Plain(GetMoney()) or 0) >= amount
 end
 
+-- A turn-in, bag update or list change can make a displayed offer unnecessary.
+local function StillNeeded()
+    for _, line in ipairs(ns.ShoppingLines()) do
+        if line.name == target.name and line.need - line.have >= target.quantity then return true end
+    end
+    return false
+end
+
 local function Buy()
     if not target or not target.total then return SetPhase("idle") end
+    if not StillNeeded() then return SetPhase("idle", "list changed") end
     if not CanAfford(target.total) then
         ns.Report("not enough money for " .. target.name .. ".")
         return
@@ -310,6 +319,7 @@ end
 
 local function Confirm()
     if not target or not target.total then return SetPhase("idle") end
+    if not StillNeeded() then return SetPhase("idle", "list changed") end
     if not CanAfford(target.total) then
         ns.Report("not enough money for " .. target.name .. ".")
         return SetPhase("idle")

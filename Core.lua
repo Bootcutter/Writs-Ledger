@@ -24,7 +24,7 @@ ns.TIER_COLORS = {
 ns.UNKNOWN_COLOR = { 0.6, 0.6, 0.6 }
 -- Base reputation per turn-in, before the Legacy perk Diplomat (+2% per rank,
 -- up to +10%). Numbers from Craftman's Helper.
-ns.TIER_REP = { Journeyman = 75, Expert = 125, Artisan = 200 }
+ns.TIER_REP = { Journeyman = 175, Expert = 225, Artisan = 300 }
 
 function ns.IsSecret(value)
     return type(issecretvalue) == "function" and issecretvalue(value)
@@ -247,7 +247,7 @@ function ns.ZoneName(turnIn)
     return info and info.name or "?"
 end
 
--- Daily turn-ins ---------------------------------------------------------------
+-- Completed writs --------------------------------------------------------------
 
 -- Keyed by the character's GUID: on Forever, UnitName/GetRealmName gave "Lil-"
 -- for every "Lil-..." character, so alts shared one list.
@@ -260,52 +260,14 @@ local function CharacterKey()
 end
 ns.CharacterKey = CharacterKey
 
--- Seconds until the next daily reset, or nil when the client does not say.
-function ns.SecondsUntilReset()
-    local untilReset
-    if C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset then
-        local ok, seconds = pcall(C_DateAndTime.GetSecondsUntilDailyReset)
-        if ok then untilReset = seconds end
-    end
-    if type(untilReset) ~= "number" and GetQuestResetTime then
-        local ok, seconds = pcall(GetQuestResetTime)
-        if ok then untilReset = seconds end
-    end
-    if type(untilReset) ~= "number" or untilReset <= 0 then return nil end
-    return untilReset
-end
-
--- "5 h 12 min", "12 min" or "less than a minute".
-function ns.FormatDuration(seconds)
-    local minutes = math.floor(seconds / 60)
-    if minutes < 1 then return "less than a minute" end
-    if minutes < 60 then return ("%d min"):format(minutes) end
-    return ("%d h %d min"):format(minutes / 60, minutes % 60)
-end
-
--- Time of the last daily reset, or nil when the client does not say.
-local function LastDailyReset()
-    local untilReset = ns.SecondsUntilReset()
-    if not untilReset then return nil end
-    return time() + untilReset - 86400
-end
-
--- Remembers that this character turned in the writ for `item` just now.
+-- Only turn-ins observed after writs became one-time quests are saved here.
+-- Older daily turn-ins do not establish permanent completion.
 function ns.MarkTurnedIn(item)
     local key = CharacterKey()
     if not db or not key or not item then return end
-    db.turnedIn = type(db.turnedIn) == "table" and db.turnedIn or {}
-    db.turnedIn[key] = type(db.turnedIn[key]) == "table" and db.turnedIn[key] or {}
-    db.turnedIn[key][item] = time()
-end
-
-local function TurnedInToday(item)
-    local key = CharacterKey()
-    local byChar = db and type(db.turnedIn) == "table" and key and db.turnedIn[key]
-    local at = type(byChar) == "table" and byChar[item]
-    if type(at) ~= "number" then return false end
-    local reset = LastDailyReset() or (time() - 86400)
-    return at >= reset
+    db.completed = type(db.completed) == "table" and db.completed or {}
+    db.completed[key] = type(db.completed[key]) == "table" and db.completed[key] or {}
+    db.completed[key][item] = true
 end
 
 local function QuestFlagged(questID)
@@ -316,10 +278,12 @@ local function QuestFlagged(questID)
     if ok and type(done) == "boolean" then return done end
 end
 
--- True when this character already turned in this writ today: the game's
--- daily completion flag, or a turn-in this addon saw since the daily reset.
-function ns.DoneToday(entry)
-    if TurnedInToday(entry.item) then return true end
+-- The game's completion flag also covers writs completed before this addon
+-- saw them, while the saved turn-in covers sessions where the flag is absent.
+function ns.IsCompleted(entry)
+    local key = CharacterKey()
+    local completed = db and type(db.completed) == "table" and key and db.completed[key]
+    if type(completed) == "table" and completed[entry.item] then return true end
     local learned = ns.Learned(entry.item)
     return QuestFlagged(entry.quest) or QuestFlagged(learned and learned.quest) or false
 end
@@ -386,7 +350,7 @@ function ns.ItemID(name)
         local ok, _, link = pcall(getInfo, name)
         if ok and type(link) == "string" and not ns.IsSecret(link) then
             id = tonumber(link:match("item:(%d+)"))
-            if id then db.ids[name] = id end
+            if id then ns.RememberID(name, id) end
         end
     end
     return id
@@ -535,12 +499,12 @@ function ns.SetManyInList(items, on)
     if ns.ShoppingListChanged then ns.ShoppingListChanged(on) end
 end
 
--- Writ entries on the list, in table order (tier, then name).
+-- Completed one-time writs stay in saved selections but are not bought again.
 function ns.ListEntries()
     local list, result = CharacterTable("lists"), {}
     if not list then return result end
     for _, entry in ipairs(ns.writs) do
-        if list[entry.item] then result[#result + 1] = entry end
+        if list[entry.item] and not ns.IsCompleted(entry) then result[#result + 1] = entry end
     end
     table.sort(result, function(a, b)
         local ta = ns.TIER_ORDER[ns.Tier(a) or ""] or 99

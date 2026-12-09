@@ -144,6 +144,45 @@ offerEnglish()
 click(nil, "LeftButton")
 equal(1, bids)
 ns.ResetBuyNext()
+offerEnglish()
+ns.ShoppingLines = function() return {} end
+click(nil, "LeftButton")
+equal(1, bids)
+ns.ShoppingLines = function() return {{name=en, have=0, need=1}} end
+ns.ResetBuyNext()
+-- A commodity quote must not be confirmed after the required quantity drops.
+local have = 0
+ns.ShoppingLines = function() return {{name=en, have=have, need=2}} end
+C_AuctionHouse.GetItemKeyInfo = function() return {itemName=en, isCommodity=true} end
+C_AuctionHouse.GetNumCommoditySearchResults = function() return 1 end
+C_AuctionHouse.GetCommoditySearchResultInfo = function() return {unitPrice=100, quantity=2, numOwnerItems=0} end
+C_AuctionHouse.StartCommoditiesPurchase = function() end
+local confirms = 0
+C_AuctionHouse.ConfirmCommoditiesPurchase = function() confirms = confirms + 1 end
+click(nil, "LeftButton")
+event(nil, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+event(nil, "COMMODITY_SEARCH_RESULTS_UPDATED", 264049)
+clock = clock + 1
+click(nil, "LeftButton")
+event(nil, "COMMODITY_PRICE_UPDATED", 264049, 200)
+assert(button.text:find("^Confirm"), "commodity quote did not reach confirmation")
+clock = clock + 1
+have = 1
+click(nil, "LeftButton")
+equal(0, confirms)
+ns.ResetBuyNext()
+have = 0
+click(nil, "LeftButton")
+event(nil, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+event(nil, "COMMODITY_SEARCH_RESULTS_UPDATED", 264049)
+clock = clock + 1
+click(nil, "LeftButton")
+event(nil, "COMMODITY_PRICE_UPDATED", 264049, 200)
+clock = clock + 1
+click(nil, "LeftButton")
+equal(1, confirms)
+ns.ResetBuyNext()
+ns.ShoppingLines = function() return {{name=en, have=0, need=1}} end
 clock = 1
 locale = "ruRU"
 loaded[3390] = nil
@@ -195,4 +234,85 @@ loaded[3388] = "Эликсир крови тролля"
 learnEvent(nil, "ITEM_DATA_LOAD_RESULT", 3388, true)
 equal(1, ns.owned["Elixir of Lesser Agility"])
 equal(3, ns.OnWay("Elixir of Lesser Agility"))
-output("PASS: localized search, export, Buy next, preserved list, cold cache and wrong listings")
+-- Localized quest titles must still mark known quest IDs as accepted.
+local currentCharacter = "test-character"
+function UnitGUID() return currentCharacter end
+local completedByGame = false
+C_QuestLog = {
+    GetNumQuestLogEntries = function() return 1 end,
+    GetInfo = function() return {title=ru, questID=94249, isHeader=false} end,
+    IsQuestFlaggedCompleted = function(id) return id == 94249 and completedByGame end,
+}
+ns.RefreshWindow = function() end
+ns.LearnNow()
+assert(ns.activeWrits["Azure Silk Hood"], "localized active writ was not recognized")
+
+-- A recognized turn-in stays completed across reload and is per character;
+-- legacy daily records are not treated as one-time completions.
+local entry = ns.writsByItem["Azure Silk Hood"]
+WritsLedgerDB.turnedIn = { ["test-character"] = { ["Azure Silk Hood"] = 1 } }
+equal(false, ns.IsCompleted(entry))
+completedByGame = true
+equal(true, ns.IsCompleted(entry))
+completedByGame = false
+learnEvent(nil, "QUEST_TURNED_IN", 94249)
+equal(true, ns.IsCompleted(entry))
+equal(nil, ns.activeWrits["Azure Silk Hood"])
+equal(false, ns.InList("Azure Silk Hood"))
+ns.InitializeDatabase()
+equal(true, ns.IsCompleted(entry))
+currentCharacter = "another-character"
+equal(false, ns.IsCompleted(entry))
+currentCharacter = "test-character"
+
+-- Tooltip annotations use IDs but still reject random-suffix items.
+local postTooltip
+TooltipDataProcessor = { AddTooltipPostCall = function(_, callback) postTooltip = callback end }
+Enum = { TooltipDataType = { Item = 1 } }
+load("Tooltip")
+local function tooltip(id, name)
+    local lines = {}
+    local tip = {
+        GetItem = function() return name, "|Hitem:" .. id .. ":0|h[" .. name .. "]|h" end,
+        AddLine = function(_, text) lines[#lines + 1] = text end,
+        AddDoubleLine = function() end,
+        HookScript = function() end,
+        IsShown = function() return true end,
+        Show = function() end,
+    }
+    postTooltip(tip, {id=id})
+    return table.concat(lines, "\n")
+end
+itemName = ru
+assert(tooltip(264049, ru):find("175 reputation", 1, true), "localized Journeyman tooltip or updated reputation missing")
+assert(tooltip(264060, "Задание мастера: настой"):find("225 reputation", 1, true), "Expert reputation missing")
+assert(tooltip(264124, "Задание мастера: огненная вода"):find("300 reputation", 1, true), "Artisan reputation missing")
+ns.SetInList("Azure Silk Hood", true)
+assert(not tooltip(7048, "Лазурный шелковый капюшон"):find("Writ item", 1, true), "completed writ still marked its item")
+ns.SetInList("Wild Leather Helmet", true)
+loaded[8214] = "Шлем из дикой кожи"
+assert(tooltip(8214, "Шлем из дикой кожи"):find("Writ item", 1, true), "localized requested item tooltip missing")
+assert(not tooltip(8214, "Шлем из дикой кожи ловкости"):find("Writ item", 1, true), "random-suffix item got a writ annotation")
+
+-- A saved selection completed outside the addon remains saved but cannot
+-- produce a shopping line or a repeat purchase.
+ns.SetInList("Azure Silk Hood", true)
+assert(ns.InList("Azure Silk Hood"))
+ns.SetInList("Elixir of Ogre's Strength", true)
+load("Shopping")
+local foundUncompleted = false
+for _, line in ipairs(ns.ShoppingLines()) do
+    assert(line.entry.item ~= "Azure Silk Hood", "completed writ remained buyable")
+    if line.entry.item == "Elixir of Ogre's Strength" then foundUncompleted = true end
+end
+assert(foundUncompleted, "uncompleted writ disappeared from shopping")
+assert(ns.InList("Azure Silk Hood"), "completed selection was deleted")
+
+-- A first hover can identify an English item not yet indexed by ID.
+locale = "enUS"
+ns.AddWrit("Custom new")
+ns.SetInList("Custom new", true)
+loaded[99903] = "Custom new"
+assert(tooltip(99903, "Custom new"):find("Writ item", 1, true), "newly seen item has no tooltip")
+assert(loadfile(root .. "/UI.lua"))
+output("PASS: localized search, buying, inventory, quests, completion and tooltips")

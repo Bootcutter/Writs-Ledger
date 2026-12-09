@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- Writs Ledger lines on every Craftsman's Writ tooltip (bags, Auction House,
 -- chat links, mail): tier and reputation, the requested item and how many
--- you have, the turn-in, the item's cost and whether it is done today.
+-- you have, the turn-in, the item's cost and whether it is completed.
 
 local IsSecret = ns.IsSecret
 
@@ -10,28 +10,20 @@ local IsSecret = ns.IsSecret
 -- (true) or the item a writ requests (false). nil when it is neither.
 local function EntryForItemID(itemID)
     if type(itemID) ~= "number" or IsSecret(itemID) then return nil end
-    local name
-    if C_Item and C_Item.GetItemNameByID then
+    local name = ns.CanonicalNameByID(itemID)
+    if not name and C_Item and C_Item.GetItemNameByID then
         local ok, value = pcall(C_Item.GetItemNameByID, itemID)
-        if ok and not IsSecret(value) then name = value end
+        name = ok and not IsSecret(value) and ns.CanonicalName(value) or nil
+        local item = type(name) == "string" and name:sub(1, #ns.WRIT_PREFIX) == ns.WRIT_PREFIX
+            and name:sub(#ns.WRIT_PREFIX + 1) or name
+        if not ns.writsByItem[item] or (ns.ItemID(name) or itemID) ~= itemID then return nil end
+        ns.RememberID(name, itemID)
     end
-    if type(name) == "string" then
-        name = ns.CanonicalName(name) -- the game's capitals may differ from ours
-        if name:sub(1, #ns.WRIT_PREFIX) ~= ns.WRIT_PREFIX then
-            local entry = ns.writsByItem[name]
-            if entry then return entry, false end
-            return nil
-        end
-        local entry = ns.writsByItem[name:sub(#ns.WRIT_PREFIX + 1)]
-        if entry then return entry, true end
-        return nil
+    if not name then return nil end
+    if name:sub(1, #ns.WRIT_PREFIX) == ns.WRIT_PREFIX then
+        return ns.writsByItem[name:sub(#ns.WRIT_PREFIX + 1)], true
     end
-    -- Name not loaded yet: writ items are numbered 264000-264999; find it among
-    -- the IDs learned or in the data.
-    if itemID < 264000 or itemID > 264999 then return nil end
-    for _, entry in ipairs(ns.writs) do
-        if ns.ItemID(ns.WritName(entry)) == itemID then return entry, true end
-    end
+    return ns.writsByItem[name], false
 end
 
 -- "you have 3", "you have 3 (1 in bank), 2 in the mail": bags and bank (as of
@@ -44,17 +36,18 @@ end
 
 -- The item's full name as the tooltip shows it ("Wild Leather Helmet of
 -- Agility"), our spelling; nil when it cannot be read.
-local function TooltipItemName(tooltip)
+local function TooltipItemName(tooltip, itemID)
     if not tooltip.GetItem then return nil end
     local ok, name, link = pcall(tooltip.GetItem, tooltip)
     if not ok then return nil end
     link = not IsSecret(link) and type(link) == "string" and link:match("|h%[(.-)%]|h") or nil
     name = link or (not IsSecret(name) and type(name) == "string" and name ~= "" and name) or nil
-    return name and ns.CanonicalName(name)
+    return name and ns.CanonicalItemName(name, itemID)
 end
 
 -- Is this writ yours to fill: in your bags, accepted, or on your shopping list?
 local function WritInPlay(entry)
+    if ns.IsCompleted(entry) then return false end
     return (ns.owned[ns.WritName(entry)] or 0) > 0 or ns.activeWrits[entry.item] == true or ns.InList(entry.item)
 end
 
@@ -114,12 +107,10 @@ local function AddWritLines(tooltip, entry)
         tooltip:AddDoubleLine("Writ + item", ns.FormatMoney(total), 0.8, 0.8, 0.8, 1, 1, 1)
     end
 
-    if ns.DoneToday(entry) then
-        local seconds = ns.SecondsUntilReset()
-        tooltip:AddLine("Done today on this character." .. (seconds and (" Daily reset in "
-            .. ns.FormatDuration(seconds) .. ".") or ""), 0.6, 0.6, 0.6, true)
+    if ns.IsCompleted(entry) then
+        tooltip:AddLine("Completed on this character.", 0.6, 0.6, 0.6, true)
     end
-    if ns.InList(entry.item) then
+    if not ns.IsCompleted(entry) and ns.InList(entry.item) then
         tooltip:AddLine("On your shopping list.", 0.4, 0.8, 1)
     end
 end
@@ -135,8 +126,8 @@ local function OnItemTooltip(tooltip, itemID)
     -- "Wild Leather Helmet of Agility" has the plain helmet's item ID, but no
     -- writ asks for it: only the exact item gets the note.
     if not isWrit then
-        local shown = TooltipItemName(tooltip)
-        if shown and shown ~= entry.item then return end
+        local shown = TooltipItemName(tooltip, itemID)
+        if shown ~= entry.item then return end
     end
     -- Once per tooltip, even if the hook fires twice; cleared with the tooltip.
     if not tooltip.writsLedgerHooked and tooltip.HookScript then

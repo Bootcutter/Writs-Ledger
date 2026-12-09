@@ -36,14 +36,14 @@ Every purchase is your own click; the game doesn't allow buying without one.
 
 ## Every writ and its price in one table
 
-- **All 150 writs.** Each row shows the tier, the profession, the item the writ asks for and how many (**x5**), what you already have (the writ, **2/5** of the items, done today; your bank counts too), the turn-in, and the price of the writ, of the items and of both together.
-- **Tiers and reputation.** Names are coloured by tier (and a thin bar in that colour marks each row), and the tier sets the reputation a turn-in gives: Journeyman (green) 75, Expert (blue) 125, Artisan (purple) 200, before the Legacy perk Diplomat. The tier boxes above the table double as the legend.
+- **All 150 writs.** Each row shows the tier, the profession, the item the writ asks for and how many (**x5**), what you already have (the writ, **2/5** of the items, completed; your bank counts too), the turn-in, and the price of the writ, of the items and of both together.
+- **Tiers and reputation.** Names are coloured by tier (and a thin bar in that colour marks each row), and the tier sets the reputation a turn-in gives: Journeyman (green) 175, Expert (blue) 225, Artisan (purple) 300, before the Legacy perk Diplomat. The tier boxes above the table double as the legend.
 - **Prices from Auctionator's saved data,** so the table works anywhere, even away from the Auction House. Prices older than today are grey and show their age in days. If the writ or its item wasn't on the Auction House in the last scan, the price is red and the line is tinted red. Tick **Only both on AH** to hide those lines.
 - **Click a price to buy it.** At the Auction House the prices are buttons: the writ's price, the item's price or the **Writ + item** price opens Auctionator's Shopping tab with an exact search for that part.
 - **Auctionator Full Scan button.** Starts Auctionator's full scan from the table and shows its progress ("Auctionator scanning... 42%"). Buying is paused while it runs, so a search can't cut the scan short.
-- **More filters and sorting.** Filter by tier, profession, "Only what I have" and "Hide done today", and search by item, profession, tier, turn-in zone or NPC ("tailoring tanaris": every word must match). Click a column header to sort; the sorted column is highlighted, with an arrow for the direction.
+- **More filters and sorting.** Filter by tier, profession, "Only what I have" and "Hide completed", and search by item, profession, tier, turn-in zone or NPC ("tailoring tanaris": every word must match). Click a column header to sort; the sorted column is highlighted, with an arrow for the direction.
 - **Choose your columns.** Click the cog in the title bar, right-click any column header, or go to Options > AddOns > Writs Ledger, to hide the Profession column, the Have columns, or the full price breakdown. With full prices off there is one **Price** column, writ and items together: all you need if you buy through the shopping list. The window narrows to fit, and without the Profession column the Profession button goes too.
-- **Your progress.** The **Have:** columns show whether you carry the writ and how many of its items you have (bank included). The **Done** column, right after the name, checks the writs this character has turned in today and dims their whole row. The bottom line shows when the daily reset is.
+- **Your progress.** The **Have:** columns show whether you carry the writ and how many of its items you have (bank included). The **Done** column, right after the name, checks the one-time writs this character has completed and dims their whole row.
 - **Writ tooltips.** Hover a Craftsman's Writ anywhere (bags, Auction House, chat links) to see its tier and reputation, the requested item and how many you have, the turn-in and the price. Items a writ of yours asks for are marked **Writ item**, so you don't sell them by accident. Both can be turned off in the settings.
 
 ## Getting started
@@ -82,7 +82,7 @@ Every purchase is your own click; the game doesn't allow buying without one.
 - "Last scan" is kept separately for each Auctionator price database, so Horde and Alliance each show their own.
 - Writs that aren't in the built-in data are added when you see them in your bags or in Auction House results.
 - **Bank:** addons can only read the bank while it is open, so Writs Ledger saves its contents every time you open it and shows that until your next visit. A blue **B** marks writs and items in the bank.
-- Settings and learned data are saved account-wide. The shopping list, the bank contents and "done today" are kept per character.
+- Settings and learned data are saved account-wide. The shopping list, the bank contents and completion records are kept per character.
 - Writs Ledger reads prices through Auctionator's public API (plus its scan events, for the progress display). The shopping list notices a purchase from the Auction House's "You won an auction" message.
 - If another addon already has a button at the top right of the Auction House window, the Writs Ledger button sits to its left.
 

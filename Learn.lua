@@ -476,10 +476,14 @@ end
 -- Quest window: count ------------------------------------------------------------
 
 local function LearnFromQuestDetail()
+    local questID = GetQuestID and Plain(GetQuestID())
+    local entry = ns.EntryForQuest(questID)
     local title = ns.CanonicalName(GetTitleText and Plain(GetTitleText()))
-    if type(title) ~= "string" or title:sub(1, #PREFIX) ~= PREFIX then return end
-    local item = title:sub(#PREFIX + 1)
-    ns.AddWrit(item)
+    if not entry and type(title) == "string" and title:sub(1, #PREFIX) == PREFIX then
+        entry = ns.AddWrit(title:sub(#PREFIX + 1))
+    end
+    if not entry then return end
+    local item = entry.item
     local text = GetQuestText and Plain(GetQuestText())
     -- "...the note is requesting 1 Red Mageweave Pants, along with..."
     local count = type(text) == "string" and tonumber(text:match("requesting (%d+) "))
@@ -580,15 +584,17 @@ end
 local function LearnTurnIns()
     local active = {} -- writs in the quest log now (accepting a writ uses up the item)
     ForEachQuest(function(title, questID)
-        title = ns.CanonicalName(title)
-        if type(title) ~= "string" or title:sub(1, #PREFIX) ~= PREFIX or type(questID) ~= "number" then return end
-        local item = title:sub(#PREFIX + 1)
+        if type(questID) ~= "number" then return end
+        local entry = ns.EntryForQuest(questID)
+        if not entry then
+            title = ns.CanonicalName(title)
+            if type(title) ~= "string" or title:sub(1, #PREFIX) ~= PREFIX then return end
+            entry = ns.AddWrit(title:sub(#PREFIX + 1))
+        end
+        local item = entry.item
         active[item] = true
-        ns.AddWrit(item)
         local learned = ns.Learned(item, true)
-        local entry = ns.writsByItem[item]
-        -- Remember the quest ID when Data.lua has none or a different one,
-        -- so turn-ins and the daily check find this writ.
+        -- Remember the quest ID when the seed data has none or a different one.
         if entry and entry.quest ~= questID and learned.quest ~= questID then
             learned.quest = questID
         end
@@ -673,7 +679,7 @@ TryRegister("BANKFRAME_CLOSED")
 TryRegister("PLAYERBANKSLOTS_CHANGED")
 TryRegister("PLAYERREAGENTBANKSLOTS_CHANGED")
 
--- A writ was turned in: mark it done for today on this character.
+-- Remember a one-time writ turned in by this character.
 local function OnQuestTurnedIn(questID)
     questID = Plain(questID)
     local entry = ns.EntryForQuest(questID)
@@ -687,7 +693,7 @@ local function OnQuestTurnedIn(questID)
     if not entry then return end
     ns.MarkTurnedIn(entry.item)
     ns.activeWrits[entry.item] = nil
-    -- Done with this writ for today: off the shopping list.
+    -- Done with this writ: off the shopping list.
     if ns.InList(entry.item) then ns.SetInList(entry.item, false) end
     changed = true
 end

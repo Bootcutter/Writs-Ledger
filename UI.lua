@@ -21,7 +21,7 @@ local HEADER_Y = -114  -- below the three filter rows
 local COLUMNS = {
     { key = "name",   title = "Writ (requested item)", width = 196, justify = "LEFT",  sort = "name", grow = 0.4 },
     { key = "done",   title = "Done",                   width = 30,  justify = "CENTER", sort = "done",
-      tip = "A check: this character has turned in this writ today, and the whole row is dimmed. It can be done again after the daily reset." },
+      tip = "A check: this character has completed this one-time writ, and the whole row is dimmed." },
     { key = "prof",   title = "Profession",             width = 96,  justify = "LEFT",  sort = "profession", show = "profession" },
     { key = "turnIn", title = "Turn-in",                width = 214, justify = "LEFT",  sort = "turnIn", grow = 0.6 },
     -- The have area, right of a separator: what you already have.
@@ -120,7 +120,7 @@ local frame, rows, list, scrollBar, statusText, scanButton, lastScanText, profes
 local listButton
 local headerCheck
 local headers          -- column key -> header button
-local hideDoneCheck    -- "Hide done today"
+local hideDoneCheck    -- "Hide completed"
 local Layout, ToggleColumnMenu -- defined further down (columns menu and placement)
 local ahButton
 
@@ -227,7 +227,7 @@ local function Matches(entry)
         local writs, items = OwnedCounts(entry)
         if writs == 0 and items == 0 then return false end
     end
-    if state.hideDone and ns.DoneToday(entry) then return false end
+    if state.hideDone and ns.IsCompleted(entry) then return false end
     if state.bothOnAH then
         local writOn, itemOn = ns.OnAHParts(entry)
         if not (writOn and itemOn) then return false end
@@ -257,7 +257,7 @@ local function SortValue(entry, key)
         local count = ns.Count(entry) or 1
         return -math.min(1, items / count) -- share of what the writ needs
     end
-    if key == "done" then return ns.DoneToday(entry) and 0 or 1 end
+    if key == "done" then return ns.IsCompleted(entry) and 0 or 1 end
     if key == "turnIn" then
         local turnIn = ns.TurnIn(entry)
         return turnIn and ns.ZoneName(turnIn):lower() or "~"
@@ -371,8 +371,8 @@ local function DrawRow(row, entry)
     end
     local tier = ns.Tier(entry)
     local r, g, b = unpack(ns.TierColor(tier))
-    local done = ns.DoneToday(entry)
-    -- Done today: the whole row is dimmed (the Done check stays bright).
+    local done = ns.IsCompleted(entry)
+    -- Completed: the whole row is dimmed (the Done check stays bright).
     for key, cell in pairs(row.cells) do
         -- Prices are dimmed with their button below, not twice.
         if key ~= "writ" and key ~= "item" and key ~= "total" then
@@ -393,7 +393,7 @@ local function DrawRow(row, entry)
     row.cells.name:SetTextColor(r, g, b)
     row.cells.prof:SetText(ns.Profession(entry) or "|cff808080?|r")
 
-    -- Have: writ (check), items ("2/5", green when enough), done today (check).
+    -- Have: writ (check), items ("2/5", green when enough), completed (check).
     -- Empty cells mean no.
     -- A blue B: (some of) it is in the bank, as of your last bank visit.
     local writs, items, writBank, itemBank = OwnedCounts(entry)
@@ -434,7 +434,8 @@ local function DrawRow(row, entry)
         button:SetEnabled(canBuy)
         button.Paint()
     end
-    row.listCheck:SetChecked(ns.InList(entry.item))
+    row.listCheck:SetEnabled(not done)
+    row.listCheck:SetChecked(not done and ns.InList(entry.item))
     row:Show()
 end
 
@@ -463,12 +464,6 @@ local function LastScanText()
     return text
 end
 
-local function ResetText()
-    local seconds = ns.SecondsUntilReset()
-    if not seconds then return "" end
-    return ("  Daily reset in %s."):format(ns.FormatDuration(seconds))
-end
-ns.ResetText = ResetText
 
 -- The sorted column: its header in white on a gold band with an arrow
 -- (up = ascending), and a faint band down the table. Sorted by tier (no
@@ -538,18 +533,21 @@ local function DrawRows()
     elseif ns.AuctionatorScanning() then
         where = "  |cffffd100Buy is paused until Auctionator's scan finishes.|r"
     end
-    statusText:SetText(("%d writs shown, %d with writ and item both on the AH.%s%s"):format(#list, onAH, ResetText(), where))
+    statusText:SetText(("%d writs shown, %d with writ and item both on the AH.%s"):format(#list, onAH, where))
     scanButton:SetEnabled(ns.ahOpen and not ns.AuctionatorScanning())
     lastScanText:SetText(LastScanText())
     listButton:SetText(("Shopping list (%d)"):format(#ns.ListEntries()))
-    -- Header box: ticked when every writ shown is on the list.
+    -- Header box: ticked when every eligible writ shown is on the list.
     if headerCheck then
-        local allIn = #list > 0
+        local eligible, allIn = 0, true
         for _, entry in ipairs(list) do
-            if not ns.InList(entry.item) then allIn = false break end
+            if not ns.IsCompleted(entry) then
+                eligible = eligible + 1
+                if not ns.InList(entry.item) then allIn = false end
+            end
         end
-        headerCheck:SetChecked(allIn)
-        headerCheck:SetEnabled(#list > 0)
+        headerCheck:SetChecked(eligible > 0 and allIn)
+        headerCheck:SetEnabled(eligible > 0)
     end
 end
 
@@ -613,12 +611,10 @@ local function ShowRowTooltip(row, click)
     if writBank > 0 or itemBank > 0 then
         GameTooltip:AddLine("Bank as of your last visit.", 0.6, 0.6, 0.6)
     end
-    if ns.DoneToday(entry) then
-        local seconds = ns.SecondsUntilReset()
-        GameTooltip:AddLine("Already done today." .. (seconds and (" Daily reset in " .. ns.FormatDuration(seconds) .. ".") or ""),
-            0.6, 0.6, 0.6)
+    if ns.IsCompleted(entry) then
+        GameTooltip:AddLine("Already completed on this character.", 0.6, 0.6, 0.6)
     end
-    if ns.InList(entry.item) then
+    if not ns.IsCompleted(entry) and ns.InList(entry.item) then
         GameTooltip:AddLine("On your shopping list.", 0.4, 0.8, 1)
     end
     local turnIn, source = ns.TurnIn(entry)
@@ -853,8 +849,8 @@ local function CreateRow(parent, index)
         if row.entry then ns.SetInList(row.entry.item, self:GetChecked()) end -- redraws
     end)
     SetSimpleTooltip(listCheck, "Shopping list",
-        "Adds this writ and its requested item to your shopping list. At the Auction House the list "
-        .. "searches for everything at once and ticks items off as you buy them.")
+        "Adds this writ and its requested item to your shopping list. Completed writs are excluded. "
+        .. "At the Auction House the list searches for everything and ticks items off as you buy them.")
     row.listCheck = listCheck
 
     row:RegisterForClicks("LeftButtonUp")
@@ -1455,13 +1451,15 @@ local function CreateWindow()
     headerCheck:SetScript("OnClick", function()
         local items, allIn = {}, true
         for _, entry in ipairs(list) do
-            items[#items + 1] = entry.item
-            if not ns.InList(entry.item) then allIn = false end
+            if not ns.IsCompleted(entry) then
+                items[#items + 1] = entry.item
+                if not ns.InList(entry.item) then allIn = false end
+            end
         end
         ns.SetManyInList(items, not allIn) -- redraws and sets the box
     end)
     SetSimpleTooltip(headerCheck, "Shopping list: all shown",
-        "Adds every writ shown (after your filters) to the shopping list. When they are all on it, "
+        "Adds every uncompleted writ shown (after your filters) to the shopping list. When they are all on it, "
         .. "takes them all off. Filter first to add only some, for example one tier or profession.")
 
     local line = frame:CreateTexture(nil, "ARTWORK")
@@ -1514,15 +1512,14 @@ local function CreateWindow()
     hideDoneCheck:SetPoint("LEFT", bothOnAHLabel, "RIGHT", 18, 0)
     local hideDoneLabel = hideDoneCheck:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hideDoneLabel:SetPoint("LEFT", hideDoneCheck, "RIGHT", 0, 0)
-    hideDoneLabel:SetText("Hide done today")
+    hideDoneLabel:SetText("Hide completed")
     hideDoneCheck:SetScript("OnClick", function(self)
         state.hideDone = self:GetChecked() and true or false
         state.offset = 0
         ns.RefreshWindow()
     end)
-    SetSimpleTooltip(hideDoneCheck, "Hide done today",
-        "Hides the writs this character has already turned in today (a check in the Done column). "
-        .. "They come back after the daily reset.")
+    SetSimpleTooltip(hideDoneCheck, "Hide completed",
+        "Hides the one-time writs this character has completed (a check in the Done column).")
 
     listButton = CreateButton(frame, "Shopping list (0)", 130, function()
         if ns.ToggleShoppingList then ns.ToggleShoppingList() end
