@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- Writs Ledger lines on every Craftsman's Writ tooltip (bags, Auction House,
 -- chat links, mail): tier and reputation, the requested item and how many
--- you have, the turn-in, the item's cost and whether it is done today.
+-- you have, the turn-in, the item's cost and whether it is done.
 
 local IsSecret = ns.IsSecret
 
@@ -114,10 +114,8 @@ local function AddWritLines(tooltip, entry)
         tooltip:AddDoubleLine("Writ + item", ns.FormatMoney(total), 0.8, 0.8, 0.8, 1, 1, 1)
     end
 
-    if ns.DoneToday(entry) then
-        local seconds = ns.SecondsUntilReset()
-        tooltip:AddLine("Done today on this character." .. (seconds and (" Daily reset in "
-            .. ns.FormatDuration(seconds) .. ".") or ""), 0.6, 0.6, 0.6, true)
+    if ns.Done(entry) then
+        tooltip:AddLine("Done on this character.", 0.6, 0.6, 0.6, true)
     end
     if ns.InList(entry.item) then
         tooltip:AddLine("On your shopping list.", 0.4, 0.8, 1)

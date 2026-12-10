@@ -540,7 +540,7 @@ local function LearnTurnIns()
         local learned = ns.Learned(item, true)
         local entry = ns.writsByItem[item]
         -- Remember the quest ID when Data.lua has none or a different one,
-        -- so turn-ins and the daily check find this writ.
+        -- so turn-ins and the done check find this writ.
         if entry and entry.quest ~= questID and learned.quest ~= questID then
             learned.quest = questID
         end
@@ -624,7 +624,7 @@ TryRegister("BANKFRAME_CLOSED")
 TryRegister("PLAYERBANKSLOTS_CHANGED")
 TryRegister("PLAYERREAGENTBANKSLOTS_CHANGED")
 
--- A writ was turned in: mark it done for today on this character.
+-- A writ was turned in: mark it done for good on this character.
 local function OnQuestTurnedIn(questID)
     questID = Plain(questID)
     local entry = ns.EntryForQuest(questID)
@@ -638,7 +638,7 @@ local function OnQuestTurnedIn(questID)
     if not entry then return end
     ns.MarkTurnedIn(entry.item)
     ns.activeWrits[entry.item] = nil
-    -- Done with this writ for today: off the shopping list.
+    -- Done with this writ: off the shopping list.
     if ns.InList(entry.item) then ns.SetInList(entry.item, false) end
     changed = true
 end

@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Writs Ledger
-## Notes: A table of every Craftsman's Writ with tier, requested item, turn-in point and Auctionator prices, with buy buttons, a shopping list and writ tooltips.
+## Notes: Tracks which Craftsman's Writs each character has left, with tier, requested item, turn-in point and Auctionator prices, buy buttons, a shopping list and writ tooltips.
 ## Author: bootcut
-## Version: 0.7.0
+## Version: 0.8.0
 ## X-License: GPL-3.0
 ## RequiredDeps: Auctionator
 ## SavedVariables: WritsLedgerDB

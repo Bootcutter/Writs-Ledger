@@ -23,8 +23,8 @@ ns.TIER_COLORS = {
 }
 ns.UNKNOWN_COLOR = { 0.6, 0.6, 0.6 }
 -- Base reputation per turn-in, before the Legacy perk Diplomat (+2% per rank,
--- up to +10%). Numbers from Craftman's Helper.
-ns.TIER_REP = { Journeyman = 75, Expert = 125, Artisan = 200 }
+-- up to +10%). Raised from 75/125/200 by the 2026-12-08 hotfix.
+ns.TIER_REP = { Journeyman = 175, Expert = 225, Artisan = 300 }
 
 function ns.IsSecret(value)
     return type(issecretvalue) == "function" and issecretvalue(value)
@@ -82,6 +82,14 @@ function ns.InitializeDatabase()
     -- Before 0.2.5 one "last scan" time was shared by every realm and faction,
     -- and any AH search counted as a scan; now it is kept per price database.
     db.lastScan = nil
+    -- Before 0.8.0 writs were daily and turnedIn held today's turn-ins: those
+    -- are stale now that a turn-in is for good (the quest flag still counts
+    -- them). Done writs are hidden once, as they can't be done again.
+    if db.doneVersion ~= 2 then
+        db.turnedIn = nil
+        if type(db.filters) == "table" then db.filters.hideDone = true end
+        db.doneVersion = 2
+    end
     for _, seed in ipairs(ns.SeedWrits or {}) do AddWrit(seed) end
     -- Before 0.5.0 a writ seen in-game with other capitals than ours
     -- ("Pearl-handled Dagger") was saved as a separate writ: merge what was
@@ -235,7 +243,9 @@ function ns.ZoneName(turnIn)
     return info and info.name or "?"
 end
 
--- Daily turn-ins ---------------------------------------------------------------
+-- Done writs ------------------------------------------------------------------
+-- Writs are one turn-in per character now (they were daily before 0.8.0):
+-- once done, a writ is gone for good on that character.
 
 -- Keyed by the character's GUID: on Forever, UnitName/GetRealmName gave "Lil-"
 -- for every "Lil-..." character, so alts shared one list.
@@ -248,37 +258,7 @@ local function CharacterKey()
 end
 ns.CharacterKey = CharacterKey
 
--- Seconds until the next daily reset, or nil when the client does not say.
-function ns.SecondsUntilReset()
-    local untilReset
-    if C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset then
-        local ok, seconds = pcall(C_DateAndTime.GetSecondsUntilDailyReset)
-        if ok then untilReset = seconds end
-    end
-    if type(untilReset) ~= "number" and GetQuestResetTime then
-        local ok, seconds = pcall(GetQuestResetTime)
-        if ok then untilReset = seconds end
-    end
-    if type(untilReset) ~= "number" or untilReset <= 0 then return nil end
-    return untilReset
-end
-
--- "5 h 12 min", "12 min" or "less than a minute".
-function ns.FormatDuration(seconds)
-    local minutes = math.floor(seconds / 60)
-    if minutes < 1 then return "less than a minute" end
-    if minutes < 60 then return ("%d min"):format(minutes) end
-    return ("%d h %d min"):format(minutes / 60, minutes % 60)
-end
-
--- Time of the last daily reset, or nil when the client does not say.
-local function LastDailyReset()
-    local untilReset = ns.SecondsUntilReset()
-    if not untilReset then return nil end
-    return time() + untilReset - 86400
-end
-
--- Remembers that this character turned in the writ for `item` just now.
+-- Remembers that this character turned in the writ for `item` (at this time).
 function ns.MarkTurnedIn(item)
     local key = CharacterKey()
     if not db or not key or not item then return end
@@ -287,13 +267,10 @@ function ns.MarkTurnedIn(item)
     db.turnedIn[key][item] = time()
 end
 
-local function TurnedInToday(item)
+local function TurnedIn(item)
     local key = CharacterKey()
     local byChar = db and type(db.turnedIn) == "table" and key and db.turnedIn[key]
-    local at = type(byChar) == "table" and byChar[item]
-    if type(at) ~= "number" then return false end
-    local reset = LastDailyReset() or (time() - 86400)
-    return at >= reset
+    return type(byChar) == "table" and type(byChar[item]) == "number"
 end
 
 local function QuestFlagged(questID)
@@ -301,15 +278,25 @@ local function QuestFlagged(questID)
     local check = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
     if not check then return nil end
     local ok, done = pcall(check, questID)
-    if ok and type(done) == "boolean" then return done end
+    if ok and type(done) == "boolean" and not ns.IsSecret(done) then return done end
 end
 
--- True when this character already turned in this writ today: the game's
--- daily completion flag, or a turn-in this addon saw since the daily reset.
-function ns.DoneToday(entry)
-    if TurnedInToday(entry.item) then return true end
+-- True when this character has turned in this writ: the game's completion
+-- flag for the writ's quest ID (built in, or learned from the quest log), or
+-- a turn-in this addon saw.
+function ns.Done(entry)
+    if TurnedIn(entry.item) then return true end
     local learned = ns.Learned(entry.item)
     return QuestFlagged(entry.quest) or QuestFlagged(learned and learned.quest) or false
+end
+
+-- How many writs this character has done, of how many.
+function ns.DoneCount()
+    local done = 0
+    for _, entry in ipairs(ns.writs) do
+        if ns.Done(entry) then done = done + 1 end
+    end
+    return done, #ns.writs
 end
 
 -- The writ entry whose quest has this ID, or nil.

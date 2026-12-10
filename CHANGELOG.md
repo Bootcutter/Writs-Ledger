@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- **Writs are one turn-in per character now**, not daily. A done writ stays done: the Done column, the row tooltip and the writ tooltip no longer clear at the daily reset. Done is read from the game's quest completion flag for each writ's quest ID (built in, or learned from your quest log), so writs turned in before installing the addon count too.
+- **Hide completed** (was "Hide done today") is now on by default, and switched on once for everyone on update, since done writs can't be done again. Untick it to see them.
+- **New reputation values** from the December 8 hotfix: Journeyman 175, Expert 225, Artisan 300 (were 75, 125, 200). The tier legend, tooltips and the shopping list totals use them.
+- The bottom line shows **"12 of 150 done"** for this character instead of the daily reset timer.
+
 ## 0.7.0
 
 - **Wider search**: the search box also finds the profession, tier, turn-in zone and NPC. Several words must all match: "tailoring tanaris" shows the Tailoring writs handed in in Tanaris. A small x in the box clears it.
