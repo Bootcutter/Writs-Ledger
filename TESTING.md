@@ -79,7 +79,7 @@
 - [x] Wicked Leather Bracers: turn-in now Eastern Plaguelands 71.8, 50.3; the quest marker should be there. 2026-12-07: opens at Light's Hope Chapel.
 - [x] Phoenix Pants: we keep Alterac Mountains 80.5, 66.9 (AllTheThings says 80.2, 62.6). Check where the marker is. 2026-12-07: Bath'rah, where the Whirlwind Axe quest is handed in; our point is right.
 
-## 0.9.0 (game language, branch feature/localization)
+## 0.9.0 (game language)
 
 On an English client, first check nothing changed, then try the other path with `/wledger lang test` (turn it off again with the same command).
 

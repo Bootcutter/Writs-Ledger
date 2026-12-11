@@ -2,7 +2,7 @@
 ## Title: Writs Ledger
 ## Notes: Tracks which Craftsman's Writs each character has left, with tier, requested item, turn-in point and Auctionator prices, buy buttons, a shopping list and writ tooltips.
 ## Author: bootcut
-## Version: 0.9.0-beta3
+## Version: 0.9.0
 ## X-License: GPL-3.0
 ## RequiredDeps: Auctionator
 ## SavedVariables: WritsLedgerDB

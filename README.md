@@ -56,6 +56,14 @@ Every purchase is your own click; the game doesn't allow buying without one.
 - **What you have.** The **Have:** columns show whether you carry the writ and how many of its items you have (bank included). The **Done** column, right after the name, checks the writs this character has turned in.
 - **Writ tooltips.** Hover a Craftsman's Writ anywhere (bags, Auction House, chat links) to see its tier and reputation, the requested item and how many you have, the turn-in and the price. Items a writ of yours asks for are marked **Writ item**, so you don't sell them by accident. Both can be turned off in the settings.
 
+## In your language
+
+Writs Ledger works with the game in any language. Item and zone names come from the game itself, so they always match what you see in your bags and on the Auction House, and searches use them too.
+
+The addon's own text is translated into **German**, **Russian** and **Traditional Chinese**; the Russian and Chinese translations are first versions, and corrections are welcome. It follows your game language by itself. `/wledger locale` shows it in another one.
+
+**Help translate:** the addon's `Locales` folder has `enUS.lua` with every text. Copy it as your language's file (for example `frFR.lua`), replace each `true` with the translation, and send it in on the project page.
+
 ## Getting started
 
 1. Install **Auctionator** and **Writs Ledger**.
@@ -71,6 +79,8 @@ Every purchase is your own click; the game doesn't allow buying without one.
 | Minimap button | Click opens the table, right-click opens the settings, drag moves it around the minimap. |
 | `/wledger learn` | Reads your bags and quest log again. |
 | `/wledger report` | Lists where your game showed something different from the built-in data, and turn-ins it learned that the data lacks. Please send these lines in. |
+| `/wledger lang` | Shows your game language, how many item names were read from the game, and how much of the addon's text is translated. |
+| `/wledger locale deDE` | Shows the addon's text in another language (`deDE`, `ruRU`, `zhTW`, `enUS`) after `/reload`. `/wledger locale auto` follows the game language again. |
 | `/wledger lastbuy` | Shows the last Auction House purchase line and how it was read (for bug reports). |
 | `/wledger resetpos` | Moves the table back to the centre of the screen. It otherwise opens where you left it. |
 | `/wledger size 120` | Sets the text and window size, from 80 to 150%. Also in **Options > AddOns > Writs Ledger** and with the **A- / A+** buttons in the window's title bar. |
