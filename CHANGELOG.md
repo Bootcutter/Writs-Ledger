@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0-beta2
+## 0.9.0-beta3
 
 - **Works in every game language.** Writs, requested items and quests are now recognised by their item and quest IDs, not by their English names. On a German, French, Chinese or other client, the table, shopping list and tooltips show the game's own item and zone names, and Auctionator searches and Buy next search for those names. Before this, bags, tooltips, searches and purchases only worked on English clients.
 - **/wledger lang** shows the game language and how many item names it has read from the game. `/wledger lang test` lets an English client use the same path, for testing.
@@ -9,6 +9,8 @@
 - **Completed writs stay off the shopping list.** A writ this character has completed no longer counts as on the list (its box in the table is greyed out, and "tick all" skips it), even when it was completed before the addon saw the turn-in. The saved selection is kept.
 - **Buy next checks the list once more right before Buy and Confirm**, so an offer found before a turn-in or a change to the list buys nothing ("list changed"). A listing must also have the right item ID, not just the right name.
 - **Non-English clients:** searches wait until the item names in your language have loaded ("try again in a moment") instead of searching the English name. Bag and bank counts and Auction House purchases read while names are still loading are counted once they arrive.
+- **Search ignores capitals in every language**, not just A-Z: "сере" finds "Серебряная", "äxte" finds "Äxte". Sorting by name, profession and turn-in uses the same rule.
+- **Longer languages fit the top row:** the "last scan" text no longer runs over the tier boxes (it is cut off with "..." and shows in full on hover), and the Full Scan button grows to fit its label.
 - Thanks to **Arkosh744** for pull request #1 (tested on a Russian client): the five changes above are ported from it.
 - **Translators:** the `Locales` folder has `enUS.lua` with every text; copy it as `<locale>.lua`, translate, and send it in.
 

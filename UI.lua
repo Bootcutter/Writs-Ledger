@@ -161,7 +161,7 @@ local function SearchText(entry)
         parts[#parts + 1] = ns.ZoneName(turnIn) or ""
         parts[#parts + 1] = turnIn.npc or ""
     end
-    return table.concat(parts, "\n"):lower()
+    return ns.Lower(table.concat(parts, "\n"))
 end
 
 -- Turn-in zones grouped by continent, for the zone dropdown:
@@ -246,8 +246,8 @@ local function Matches(entry)
 end
 
 local function SortValue(entry, key)
-    if key == "name" then return ns.LocalName(entry.item):lower() end
-    if key == "profession" then return (ns.Profession(entry) or "~"):lower() end
+    if key == "name" then return ns.Lower(ns.LocalName(entry.item)) end
+    if key == "profession" then return ns.Lower(ns.ProfessionText(entry) or "~") end
     if key == "tier" then return ns.TIER_ORDER[ns.Tier(entry) or ""] or 99 end
     -- Have columns: most first (a plain click puts what you have on top).
     if key == "haveWrit" then
@@ -262,7 +262,7 @@ local function SortValue(entry, key)
     if key == "done" then return ns.Done(entry) and 0 or 1 end
     if key == "turnIn" then
         local turnIn = ns.TurnIn(entry)
-        return turnIn and ns.ZoneName(turnIn):lower() or "~"
+        return turnIn and ns.Lower(ns.ZoneName(turnIn)) or "~"
     end
     local writPrice, itemPrice, total = ns.Prices(entry)
     if key == "writ" then return writPrice end
@@ -1252,6 +1252,7 @@ local function CreateWindow()
     -- Filter bar ---------------------------------------------------------------
     local x = 14
     tierButtons = {}
+    local lastTierButton -- the scan text stops at its right edge
     -- The tier boxes double as the colour legend: a writ's name colour is its
     -- tier, and the tier sets the reputation it gives.
     local tierLegend = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -1287,6 +1288,7 @@ local function CreateWindow()
             ns.RefreshWindow()
         end)
         tierButtons[tier] = button
+        lastTierButton = button
     end
 
     -- Second filter row: cycle buttons. Left-click: next value; right-click:
@@ -1359,7 +1361,7 @@ local function CreateWindow()
         -- Hint first, so it hides even if the redraw below fails.
         searchHint:SetShown(text == "")
         clear:SetShown(text ~= "")
-        state.text = strtrim(text):lower()
+        state.text = ns.Lower(strtrim(text))
         state.offset = 0
         ns.RefreshWindow()
     end)
@@ -1387,6 +1389,9 @@ local function CreateWindow()
         ns.Scan()
     end)
     scanButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -32)
+    -- As wide as its label needs (longer in some languages), at least 80.
+    local scanLabel = scanButton:GetFontString()
+    if scanLabel then scanButton:SetWidth(math.max(80, scanLabel:GetStringWidth() + 24)) end
     scanButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L["Auctionator Full Scan"])
@@ -1396,9 +1401,22 @@ local function CreateWindow()
     scanButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     scanButton:SetMotionScriptsWhileDisabled(true)
 
+    -- Between the tier boxes and Full Scan, never over the boxes. Longer text
+    -- (some languages) is cut off with "..."; hover shows all of it.
     lastScanText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lastScanText:SetPoint("RIGHT", scanButton, "LEFT", -8, 0)
+    lastScanText:SetPoint("LEFT", lastTierButton, "RIGHT", 12, 0)
     lastScanText:SetJustifyH("RIGHT")
+    lastScanText:SetWordWrap(false)
+    local scanInfo = CreateFrame("Frame", nil, frame)
+    scanInfo:SetAllPoints(lastScanText)
+    scanInfo:SetScript("OnEnter", function(self)
+        if lastScanText.IsTruncated and not lastScanText:IsTruncated() then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(lastScanText:GetText() or "", 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    scanInfo:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Column headers -------------------------------------------------------------
     -- Left-click sorts; right-click opens the column menu. Placed by Layout().

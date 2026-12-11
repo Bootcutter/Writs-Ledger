@@ -59,7 +59,7 @@ ns.NewLocale("ruRU", {
     ["Cheapest writ on the AH. At the Auction House, click a price to search for it in Auctionator."] = "Самый дешевый заказ на аукционе. На аукционе щелкните по цене, чтобы найти его в Auctionator.",
     ["Item"] = "Предмет",
     ["The requested items, all of them (count x cheapest). Click to search for the item."] = "Все нужные предметы (количество x самая низкая цена). Щелкните, чтобы найти предмет.",
-    ["Writ + item"] = "Заказ + предмет",
+    ["Writ + item"] = "Итого", -- 76 px column
     ["Writ and items together. Click to search for both at once."] = "Заказ и предметы вместе. Щелкните, чтобы искать оба сразу.",
     ["Price"] = "Цена",
     ["The writ and its items together. At the Auction House, click to search for both at once."] = "Заказ и его предметы вместе. На аукционе щелкните, чтобы искать оба сразу.",
