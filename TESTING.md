@@ -89,7 +89,7 @@ On an English client, first check nothing changed, then try the other path with 
 - [ ] With test on, at the AH: Buy next finds, buys and ticks off an item and a writ; a price click and Search all find results; To Auctionator saves the list. Zones in the Zone column and filter come from the map names.
 - [ ] With test on: accept a writ (turn-in learned, "accepted" in the shopping list), turn it in (Done check).
 - [ ] `/wledger lang test` again: "language test off". /reload: still off.
-- [ ] `/wledger locale` lists "deDE, enUS". `/wledger locale deDE`, /reload: the writ table is in German: tier boxes "Geselle (175)" etc., Beruf / Gebiete buttons, "Nur was ich habe", "Suche", "Nur beides im AH", "Erledigte ausblenden", "Vollscan", "Einkaufsliste (N)", column headers (Erl., Abgabe, Auftr., Teile, Habe:, Kauf:), the status line "N Aufträge angezeigt ... N von 150 erledigt.", "Letzter Scan: ...", the hint line, the Profession column (Schneiderei ...), and the row tooltip. Umlauts show correctly. Nothing overlaps or is cut off; note any header or button that is too narrow.
+- [ ] `/wledger locale deDE`, /reload: the writ table is in German: tier boxes "Geselle (175)" etc., Beruf / Gebiete buttons, "Nur was ich habe", "Suche", "Nur beides im AH", "Erledigte ausblenden", "Vollscan", "Einkaufsliste (N)", column headers (Erl., Abgabe, Auftr., Teile, Habe:, Kauf:), the status line "N Aufträge angezeigt ... N von 150 erledigt.", "Letzter Scan: ...", the hint line, the Profession column (Schneiderei ...), and the row tooltip. Umlauts show correctly. Nothing overlaps or is cut off; note any header or button that is too narrow.
 - [ ] German text: search "schneiderei" and "geselle" find those writs; the English words still work too.
 - [ ] German text: shopping list, settings menu and chat messages are still English (expected). `/wledger lang`: "addon text in deDE (picked): N of N texts translated".
 - [ ] `/wledger locale auto`, /reload: back to English.
@@ -99,3 +99,11 @@ On an English client, first check nothing changed, then try the other path with 
 - [ ] Search capitals (beta3): with Russian names, "сере" and "Сере" both find Серебряная отмычка; with German text, "schneiderei" and "Schneiderei" both work. Typing Latin letters that look Cyrillic ("Cepe") finds nothing; that is expected.
 - [ ] Top row (beta3), with `/wledger locale ruRU`: the tier boxes are never covered by the scan text; long scan text ends in "..." and hovering it shows all of it. "Полное скан." fits its button. The total price header reads "Итого".
 - [ ] Non-English client (German, French, Chinese...): `/wledger lang` shows the language and the names loaded; item names in the table and tooltips are in that language; bags, AH searches, Buy next and purchases work. Profession names, NPC names and the addon's own text stay English for now.
+
+### All game languages
+
+- [ ] `/wledger locale` lists "deDE, enUS, esES, esMX, frFR, koKR, ptBR, ruRU, zhCN, zhTW".
+- [ ] For each of frFR, esES, ptBR, koKR, zhCN: `/wledger locale <code>`, /reload. The table, the row tooltip, the shopping list and Buy next are in that language; accents and Korean/Chinese characters show (no boxes or "?"). Nothing overlaps or is cut off in the top row, the column headers, the filter boxes or the shopping list buttons; note anything too narrow. `/wledger lang`: "174 of 174 texts translated".
+- [ ] `/wledger locale esMX`, /reload: the same Spanish text as esES.
+- [ ] French/Spanish/Portuguese text: search "couture", "Sastrería" / "sastrería", "alfaiataria" find those writs (accented capitals ignored).
+- [ ] `/wledger locale auto`, /reload: back to the game language.

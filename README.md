@@ -60,9 +60,9 @@ Every purchase is your own click; the game doesn't allow buying without one.
 
 Writs Ledger works with the game in any language. Item and zone names come from the game itself, so they always match what you see in your bags and on the Auction House, and searches use them too.
 
-The addon's own text is translated into **German**, **Russian** and **Traditional Chinese**; the Russian and Chinese translations are first versions, and corrections are welcome. It follows your game language by itself. `/wledger locale` shows it in another one.
+The addon's own text comes in every language the game offers: **German**, **Spanish** (Spain and Latin America), **French**, **Russian**, **Korean**, **Brazilian Portuguese**, and **Simplified** and **Traditional Chinese**. German is checked; the others are first versions, and corrections are welcome. It follows your game language by itself. `/wledger locale` shows it in another one.
 
-**Help translate:** the addon's `Locales` folder has `enUS.lua` with every text. Copy it as your language's file (for example `frFR.lua`), replace each `true` with the translation, and send it in on the project page.
+**Help translate:** the addon's `Locales` folder has `enUS.lua` with every text and one file per language. Fix a line in your language's file, or copy `enUS.lua` as a new one and replace each `true` with the translation, and send it in on the project page.
 
 ## Getting started
 
@@ -80,7 +80,7 @@ The addon's own text is translated into **German**, **Russian** and **Traditiona
 | `/wledger learn` | Reads your bags and quest log again. |
 | `/wledger report` | Lists where your game showed something different from the built-in data, and turn-ins it learned that the data lacks. Please send these lines in. |
 | `/wledger lang` | Shows your game language, how many item names were read from the game, and how much of the addon's text is translated. |
-| `/wledger locale deDE` | Shows the addon's text in another language (`deDE`, `ruRU`, `zhTW`, `enUS`) after `/reload`. `/wledger locale auto` follows the game language again. |
+| `/wledger locale deDE` | Shows the addon's text in another language (`deDE`, `esES`, `esMX`, `frFR`, `koKR`, `ptBR`, `ruRU`, `zhCN`, `zhTW`, `enUS`) after `/reload`. `/wledger locale auto` follows the game language again. |
 | `/wledger lastbuy` | Shows the last Auction House purchase line and how it was read (for bug reports). |
 | `/wledger resetpos` | Moves the table back to the centre of the screen. It otherwise opens where you left it. |
 | `/wledger size 120` | Sets the text and window size, from 80 to 150%. Also in **Options > AddOns > Writs Ledger** and with the **A- / A+** buttons in the window's title bar. |

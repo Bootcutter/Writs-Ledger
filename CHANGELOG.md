@@ -5,15 +5,15 @@
 **Writs Ledger now works in any game language.**
 
 - **Any game language.** Writs, requested items and quests are recognised by their item and quest IDs, not by their English names. On a German, French, Russian, Chinese or other client, the table, shopping list and tooltips show the game's own item and zone names, and Auctionator searches and Buy next search for those names. Before this, bags, tooltips, searches and purchases only worked on English clients.
-- **Translations.** The writ table, its tooltips, the shopping list and Buy next follow your game language: **German**, plus first versions of **Russian** and **Traditional Chinese** that still need checking by native speakers. Texts not translated yet show in English; settings, writ tooltips in bags and chat messages are still English.
+- **Translations.** The writ table, its tooltips, the shopping list and Buy next follow your game language, in every language the game offers: **German**, plus first versions of **Spanish** (Spain and Latin America), **French**, **Russian**, **Korean**, **Brazilian Portuguese**, and **Simplified** and **Traditional Chinese** that still need checking by native speakers; corrections are welcome. Texts not translated yet show in English; settings, writ tooltips in bags and chat messages are still English.
 - **Search ignores capitals in every language**, not just A-Z: "сере" finds "Серебряная", "äxte" finds "Äxte". Sorting by name, profession and turn-in uses the same rule.
-- **/wledger lang** shows the game language, how many item names were read from the game and how much of the text is translated. **/wledger locale deDE** (or ruRU, zhTW, enUS) shows the addon's text in another language after /reload; `/wledger locale auto` goes back.
+- **/wledger lang** shows the game language, how many item names were read from the game and how much of the text is translated. **/wledger locale deDE** (or esES, esMX, frFR, koKR, ptBR, ruRU, zhCN, zhTW, enUS) shows the addon's text in another language after /reload; `/wledger locale auto` goes back.
 - **Completed writs stay off the shopping list.** A writ this character has completed no longer counts as on the list (its box in the table is greyed out, and "tick all" skips it), even when it was completed before the addon saw the turn-in. The saved selection is kept.
 - **Buy next checks the list once more right before Buy and Confirm**, so an offer found before a turn-in or a change to the list buys nothing ("list changed"). A listing must also have the right item ID, not just the right name.
 - **Non-English clients:** searches wait until the item names in your language have loaded ("try again in a moment") instead of searching the English name. Bag and bank counts and Auction House purchases read while names are still loading are counted once they arrive.
 - **Longer languages fit the top row:** the "last scan" text no longer runs over the tier boxes (it is cut off with "..." and shows in full on hover), and the Full Scan button grows to fit its label.
 - Thanks to **Arkosh744** for pull request #1, tested on a Russian client: the shopping list, Buy next and name-loading changes above come from it.
-- **Translators:** the `Locales` folder has `enUS.lua` with every text. Copy it as your language's file (for example `frFR.lua`), replace each `true` with the translation, and send it in.
+- **Translators:** the `Locales` folder has `enUS.lua` with every text and one file per language. Fix a line in your language's file and send it in.
 
 ## 0.8.0
 
