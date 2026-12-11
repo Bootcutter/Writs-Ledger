@@ -436,6 +436,7 @@ local function DrawRow(row, entry)
         button:SetEnabled(canBuy)
         button.Paint()
     end
+    row.listCheck:SetEnabled(not done) -- completed: can't go on the list
     row.listCheck:SetChecked(ns.InList(entry.item))
     row:Show()
 end
@@ -544,14 +545,17 @@ local function DrawRows()
     scanButton:SetEnabled(ns.ahOpen and not ns.AuctionatorScanning())
     lastScanText:SetText(LastScanText())
     listButton:SetText(L["Shopping list (%d)"]:format(#ns.ListEntries()))
-    -- Header box: ticked when every writ shown is on the list.
+    -- Header box: ticked when every writ shown that isn't completed is on the list.
     if headerCheck then
-        local allIn = #list > 0
+        local eligible, allIn = 0, true
         for _, entry in ipairs(list) do
-            if not ns.InList(entry.item) then allIn = false break end
+            if not ns.Done(entry) then
+                eligible = eligible + 1
+                if not ns.InList(entry.item) then allIn = false end
+            end
         end
-        headerCheck:SetChecked(allIn)
-        headerCheck:SetEnabled(#list > 0)
+        headerCheck:SetChecked(eligible > 0 and allIn)
+        headerCheck:SetEnabled(eligible > 0)
     end
 end
 
@@ -855,8 +859,9 @@ local function CreateRow(parent, index)
     listCheck:SetScript("OnClick", function(self)
         if row.entry then ns.SetInList(row.entry.item, self:GetChecked()) end -- redraws
     end)
+    listCheck:SetMotionScriptsWhileDisabled(true) -- the tooltip says why it is greyed
     SetSimpleTooltip(listCheck, L["Shopping list"],
-        L["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them."])
+        L["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them. Completed writs can't be added."])
     row.listCheck = listCheck
 
     row:RegisterForClicks("LeftButtonUp")
@@ -1452,13 +1457,15 @@ local function CreateWindow()
     headerCheck:SetScript("OnClick", function()
         local items, allIn = {}, true
         for _, entry in ipairs(list) do
-            items[#items + 1] = entry.item
-            if not ns.InList(entry.item) then allIn = false end
+            if not ns.Done(entry) then -- completed writs are never added
+                items[#items + 1] = entry.item
+                if not ns.InList(entry.item) then allIn = false end
+            end
         end
         ns.SetManyInList(items, not allIn) -- redraws and sets the box
     end)
     SetSimpleTooltip(headerCheck, "Shopping list: all shown",
-        "Adds every writ shown (after your filters) to the shopping list. When they are all on it, "
+        "Adds every writ shown (after your filters) that isn't completed to the shopping list. When they are all on it, "
         .. "takes them all off. Filter first to add only some, for example one tier or profession.")
 
     local line = frame:CreateTexture(nil, "ARTWORK")

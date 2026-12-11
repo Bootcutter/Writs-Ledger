@@ -93,4 +93,7 @@ On an English client, first check nothing changed, then try the other path with 
 - [ ] German text: search "schneiderei" and "geselle" find those writs; the English words still work too.
 - [ ] German text: shopping list, settings menu and chat messages are still English (expected). `/wledger lang`: "addon text in deDE (picked): N of N texts translated".
 - [ ] `/wledger locale auto`, /reload: back to English.
+- [ ] Completed writs: tick a writ you have already done (untick Hide completed to see it): the box is greyed and can't be ticked; its tooltip says completed writs can't be added. The header box ("tick all") skips completed writs. A completed writ that was on your list before is gone from the shopping list,; the saved selection is kept but unused.
+- [ ] Buy next "list changed": let Buy next find an item, then remove that writ from the list (right-click the line) and click Buy: nothing is bought, the button says "(list changed)".
+- [ ] With `/wledger lang test` on, right after login: Search all may say "item names in your game language are still loading; try again in a moment"; a moment later it searches. Buying an item counts it on the list as before.
 - [ ] Non-English client (German, French, Chinese...): `/wledger lang` shows the language and the names loaded; item names in the table and tooltips are in that language; bags, AH searches, Buy next and purchases work. Profession names, NPC names and the addon's own text stay English for now.

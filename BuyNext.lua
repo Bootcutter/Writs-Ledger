@@ -132,6 +132,8 @@ local function Find()
         SetPhase("idle")
         return
     end
+    local searchName = ns.SearchName(name)
+    if not searchName then return SetPhase("idle", "names still loading; try again") end
     local itemID = ns.ItemID(name)
     -- "Usually": for items with random-suffix versions, the plain one's own price.
     local usual
@@ -141,7 +143,7 @@ local function Find()
     Timeout("no answer from the AH")
     Send(function()
         local ok = Call(AH and AH.SendBrowseQuery, {
-            searchString = ns.LocalName(name), sorts = COMMODITY_SORTS, filters = {}, itemClassFilters = {},
+            searchString = searchName, sorts = COMMODITY_SORTS, filters = {}, itemClassFilters = {},
         })
         if not ok then SetPhase("idle", "search failed") end
     end)
@@ -165,9 +167,15 @@ local function NoSuffix(itemKey)
     return (Plain(itemKey and itemKey.itemSuffix) or 0) == 0
 end
 
-local function NameFromLink(link)
+-- The listing's name in our spelling, or nil when it cannot be read or its
+-- item ID is not the target's (the ID must match too, not just the name;
+-- ported from PR #1 by Arkosh744).
+local function ListingName(link)
     link = Plain(link)
-    return ns.CanonicalName(type(link) == "string" and link:match("|h%[(.-)%]|h") or nil)
+    if type(link) ~= "string" then return nil end
+    local id = tonumber(link:match("item:(%d+)"))
+    if target and target.itemID and id ~= target.itemID then return nil end
+    return ns.CanonicalName(link:match("|h%[(.-)%]|h"))
 end
 
 -- Browse results: find the exact item and search its listings.
@@ -251,7 +259,7 @@ local function OnItemResults(itemKey)
         local _, row = Call(AH.GetItemSearchResultInfo, target.itemKey, index)
         -- Every listing is checked again: no suffix, exact name from its link.
         if type(row) == "table" and not Plain(row.containsOwnerItem)
-            and NoSuffix(row.itemKey) and NameFromLink(row.itemLink) == target.name then
+            and NoSuffix(row.itemKey) and ListingName(row.itemLink) == target.name then
             local buyout = Plain(row.buyoutAmount)
             if buyout and buyout > 0 and (not best or buyout < best.price) then
                 -- One item per auction: on Forever the result's `quantity`
@@ -273,8 +281,19 @@ local function CanAfford(amount)
     return not GetMoney or (Plain(GetMoney()) or 0) >= amount
 end
 
+-- Right before paying: is this still needed? A turn-in, a bag change or an
+-- edit of the list since the offer was found can make it unnecessary.
+-- Ported from PR #1 by Arkosh744.
+local function StillNeeded()
+    for _, line in ipairs(ns.ShoppingLines()) do
+        if line.name == target.name then return line.need - line.have >= (target.quantity or 1) end
+    end
+    return false
+end
+
 local function Buy()
     if not target or not target.total then return SetPhase("idle") end
+    if not StillNeeded() then return SetPhase("idle", "list changed") end
     if not CanAfford(target.total) then
         ns.Report("not enough money for " .. ns.LocalName(target.name) .. ".")
         return
@@ -288,7 +307,7 @@ local function Buy()
         -- Last check, right before paying: this exact auction must be the
         -- exact item. Anything else (or an unreadable auction) buys nothing.
         local _, auction = Call(AH.GetAuctionInfoByID, target.auctionID)
-        local name = type(auction) == "table" and NameFromLink(auction.itemLink)
+        local name = type(auction) == "table" and ListingName(auction.itemLink)
         if name ~= target.name or (type(auction) == "table" and not NoSuffix(auction.itemKey)) then
             ns.Report(("did not buy: that auction is %s, not %s."):format(
                 name and ("\"" .. ns.LocalName(name) .. "\"") or "not readable", ns.LocalName(target.name)))
@@ -303,6 +322,7 @@ end
 
 local function Confirm()
     if not target or not target.total then return SetPhase("idle") end
+    if not StillNeeded() then return SetPhase("idle", "list changed") end
     if not CanAfford(target.total) then
         ns.Report("not enough money for " .. ns.LocalName(target.name) .. ".")
         return SetPhase("idle")

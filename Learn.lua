@@ -147,9 +147,15 @@ end
 
 local BankContainers -- defined below (Bank)
 
+-- Our names whose bag count could not be read at the last scan: on a
+-- non-English client, the item's name had not loaded yet. Their last count is
+-- kept, and the bags are read again when the name arrives (ported from PR #1
+-- by Arkosh744).
+local bagsPending = {}
+
 local function ScanBags()
     if not C_Container or not C_Container.GetContainerNumSlots then return end
-    local owned = {}
+    local owned, pending = {}, {}
     local lastBag = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 1)
     -- The bag after the regular bags is the reagent bag where there is one; on
     -- a client without, it is the first bank bag (readable while the bank is
@@ -163,20 +169,25 @@ local function ScanBags()
             if info then
                 local link = info.hyperlink
                 local id = Plain(info.itemID) or IDFromLink(link)
-                ns.NoteID(id)
-                local name = ns.CanonicalName(NameFromLink(link))
-                if name and id then
-                    Consider(name, id)
-                    local count = Plain(info.stackCount)
-                    owned[name] = (owned[name] or 0) + (type(count) == "number" and count or 1)
+                if id and not ns.NoteID(id) then
+                    pending[ns.KeyForID(id)] = true
+                else
+                    local name = ns.CanonicalName(NameFromLink(link))
+                    if name and id then
+                        Consider(name, id)
+                        local count = Plain(info.stackCount)
+                        owned[name] = (owned[name] or 0) + (type(count) == "number" and count or 1)
+                    end
                 end
             end
         end
     end
+    for key in pairs(pending) do owned[key] = ns.owned[key] end -- the last count, until readable
     ns.owned = owned
+    bagsPending = pending
     -- Bought items reaching the bags are no longer "in the mail". Not in the
     -- first seconds after login, while the bags may still be loading.
-    if ns.bagsSettled then ns.UpdateOnWay() end
+    if ns.bagsSettled then ns.UpdateOnWay(pending) end
     changed = true -- the Have column follows the bags
 end
 
@@ -199,10 +210,27 @@ local function Tracked(name)
     return ns.writsByItem[name] ~= nil
 end
 
-local function RecordPurchase(name, count, via)
+-- Purchases read while item names were still loading (non-English client):
+-- recorded once the names have arrived. Ported from PR #1 by Arkosh744.
+local waitingPurchases = {}
+local WAIT_LIMIT = 120 -- seconds; a name that never loads drops the purchase
+
+local function RecordPurchase(name, count, via, itemID, at)
+    if not ns.EnglishClient() then
+        if itemID then ns.NoteID(itemID) end
+        local key = itemID and ns.KeyForID(itemID)
+        local waiting = (itemID and not ns.NoteID(itemID)) or (key and bagsPending[key])
+            or (not Tracked(name) and ns.LocalNamesLoading())
+        if waiting then
+            if GetTime() - (at or GetTime()) < WAIT_LIMIT then
+                waitingPurchases[#waitingPurchases + 1] = { name = name, count = count, via = via, itemID = itemID, at = at or GetTime() }
+            end
+            return
+        end
+    end
     name = ns.CanonicalName(name)
     if not Tracked(name) or type(count) ~= "number" or count < 1 then return end
-    local now = GetTime()
+    local now = at or GetTime()
     local reports = recentBuys[name] or {}
     recentBuys[name] = reports
     for index = #reports, 1, -1 do
@@ -223,6 +251,15 @@ local function RecordPurchase(name, count, via)
     reports[#reports + 1] = { t = now, n = count, via = via }
     ns.AddOnWay(name, count)
     changed = true
+end
+
+local function RecordWaitingPurchases()
+    if #waitingPurchases == 0 then return end
+    local purchases = waitingPurchases
+    waitingPurchases = {}
+    for _, purchase in ipairs(purchases) do
+        RecordPurchase(purchase.name, purchase.count, purchase.via, purchase.itemID, purchase.at)
+    end
 end
 
 -- Bank ---------------------------------------------------------------------------
@@ -257,7 +294,7 @@ end
 
 local function ScanBank()
     if not bankOpen or not C_Container or not C_Container.GetContainerNumSlots then return end
-    local counts, totalSlots = {}, 0
+    local counts, totalSlots, pending = {}, 0, false
     for _, bag in ipairs(BankContainers()) do
         local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
         slots = ok and type(Plain(slots)) == "number" and slots or 0
@@ -267,7 +304,7 @@ local function ScanBank()
             if info then
                 local link = info.hyperlink
                 local id = Plain(info.itemID) or IDFromLink(link)
-                ns.NoteID(id)
+                if id and not ns.NoteID(id) then pending = true end -- read again when the name arrives
                 local name = ns.CanonicalName(NameFromLink(link))
                 if name and id then Consider(name, id) end
                 if Tracked(name) then
@@ -279,7 +316,7 @@ local function ScanBank()
     end
     -- No slots at all: the bank is not loaded (yet). Keep the saved list
     -- rather than wipe it.
-    if totalSlots == 0 then return end
+    if totalSlots == 0 or pending then return end
     ns.SetBankContents(counts)
     changed = true
 end
@@ -327,15 +364,16 @@ if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.PlaceBid then
         if not ok or type(info) ~= "table" then return end
         local buyout = Plain(info.buyoutAmount)
         if type(buyout) == "number" and type(price) == "number" and price < buyout then return end -- a bid, not a buy
-        local keyID = info.itemKey and Plain(info.itemKey.itemID)
-        ns.NoteID(keyID)
+        local keyID = IDFromLink(info.itemLink) or (info.itemKey and Plain(info.itemKey.itemID))
+        local ready = ns.NoteID(keyID)
         local name = NameFromLink(info.itemLink)
         if not name and keyID then name = ItemNameByID(keyID) end
-        if not Tracked(name) then return end
+        -- Not ours, unless one of ours whose name is still loading (RecordPurchase waits for it).
+        if not Tracked(name) and (ready or not ns.KeyForID(keyID)) then return end
         pendingBid = {
             -- One item per auction (Forever's `quantity` here is not the
             -- auction's size: see BuyNext.lua).
-            auctionID = auctionID, name = name, n = 1,
+            auctionID = auctionID, name = name, itemID = keyID, n = 1,
             money = GetMoney and GetMoney() or 0, t = GetTime(),
         }
     end)
@@ -354,7 +392,7 @@ local function ConfirmBid(auctionID)
         return
     end
     pendingBid = nil
-    RecordPurchase(bid.name, type(bid.n) == "number" and bid.n or 1, "bid")
+    RecordPurchase(bid.name, type(bid.n) == "number" and bid.n or 1, "bid", bid.itemID)
 end
 
 -- The last "You won an auction" line and how it was read (/wledger lastbuy).
@@ -380,7 +418,7 @@ local function OnChatLine(text, source)
     if text == lastLine and now == lastLineAt then return end
     lastLine, lastLineAt = text, now
     lastWon = { text = text, name = name, count = count, tracked = Tracked(name), source = source }
-    RecordPurchase(name, count, "chat")
+    RecordPurchase(name, count, "chat", IDFromLink(text))
     Flush()
 end
 
@@ -625,6 +663,7 @@ TryRegister("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
 TryRegister("ITEM_SEARCH_RESULTS_UPDATED")
 TryRegister("COMMODITY_SEARCH_RESULTS_UPDATED")
 TryRegister("GET_ITEM_INFO_RECEIVED")
+TryRegister("ITEM_DATA_LOAD_RESULT") -- some clients send this instead (itemID, success)
 TryRegister("QUEST_DETAIL")
 TryRegister("QUEST_ACCEPTED")
 TryRegister("QUEST_LOG_UPDATE")
@@ -708,7 +747,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         local pending = pendingCommodity
         pendingCommodity = nil
         if not pending or event == "COMMODITY_PURCHASE_FAILED" then return end
-        RecordPurchase(ns.KeyForID(pending.itemID) or ItemNameByID(pending.itemID), pending.n, "commodity")
+        RecordPurchase(ns.KeyForID(pending.itemID) or ItemNameByID(pending.itemID), pending.n, "commodity", pending.itemID)
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         ScanLegacyResults()
     elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
@@ -719,12 +758,16 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         ConsiderID(type(arg1) == "table" and arg1.itemID or nil)
     elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
         ConsiderID(arg1)
-    elseif event == "GET_ITEM_INFO_RECEIVED" then
+    elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
         if type(arg1) ~= "number" then return end
-        -- One of ours loaded: its name in this game language (redraw to show it).
+        -- One of ours loaded: its name in this game language (redraw to show
+        -- it). Bags, bank and purchases that waited for it are read now.
         if arg2 ~= false and not ns.EnglishClient() and ns.KeyForID(arg1) then
             ns.NoteID(arg1)
             changed = true
+            if next(bagsPending) then ScanBags() end
+            ScanBank()
+            RecordWaitingPurchases()
         end
         if not pendingIDs[arg1] then
             Flush()

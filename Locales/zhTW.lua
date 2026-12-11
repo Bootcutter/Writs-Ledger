@@ -126,7 +126,7 @@ ns.NewLocale("zhTW", {
     ["Opens the world map with a waypoint on the turn-in."] = "開啟世界地圖並在繳交地點設置導航點。",
     ["Turn-in not known yet"] = "繳交地點尚未得知",
     ["Accept this writ once and its turn-in is learned."] = "接受此委託一次即可得知繳交地點。",
-    ["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them."] = "將此委託與所需物品加入購物清單。在拍賣場時，清單會一次搜尋所有項目，並在購買後勾選。",
+    ["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them. Completed writs can't be added."] = "將此委託與所需物品加入購物清單。在拍賣場時，清單會一次搜尋所有項目，並在購買後勾選。已完成的委託無法加入。",
 
     -- Shopping list and Buy next
     ["Writs shopping list"] = "委託購物清單",
@@ -191,4 +191,6 @@ ns.NewLocale("zhTW", {
     ["no answer from the AH"] = "拍賣場沒有回應",
     ["no price from the AH"] = "拍賣場沒有提供價格",
     ["purchase not confirmed: check chat"] = "購買未確認：請查看聊天訊息",
+    ["list changed"] = "清單已變更",
+    ["names still loading; try again"] = "名稱仍在載入中；請再試一次",
 })

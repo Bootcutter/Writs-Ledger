@@ -1,11 +1,15 @@
 # Changelog
 
-## 0.9.0-beta1
+## 0.9.0-beta2
 
 - **Works in every game language.** Writs, requested items and quests are now recognised by their item and quest IDs, not by their English names. On a German, French, Chinese or other client, the table, shopping list and tooltips show the game's own item and zone names, and Auctionator searches and Buy next search for those names. Before this, bags, tooltips, searches and purchases only worked on English clients.
 - **/wledger lang** shows the game language and how many item names it has read from the game. `/wledger lang test` lets an English client use the same path, for testing.
-- **Translations: German as the first language.** The writ table's own text (filters, buttons, column headers, status lines, the row tooltip, tier and profession names) follows the game language; German is included, and a first Traditional Chinese (zhTW) version that still needs checking by a native speaker. Texts not translated yet show in English. The shopping list and Buy next are translated too; settings, writ tooltips and chat messages are still English.
+- **Translations: German as the first language.** The writ table's own text (filters, buttons, column headers, status lines, the row tooltip, tier and profession names) follows the game language; German is included, and first Russian (ruRU) and Traditional Chinese (zhTW) versions that still needs checking by a native speaker. Texts not translated yet show in English. The shopping list and Buy next are translated too; settings, writ tooltips and chat messages are still English.
 - **/wledger locale deDE** shows the addon's text in another language than the game's (after /reload); `/wledger locale auto` goes back.
+- **Completed writs stay off the shopping list.** A writ this character has completed no longer counts as on the list (its box in the table is greyed out, and "tick all" skips it), even when it was completed before the addon saw the turn-in. The saved selection is kept.
+- **Buy next checks the list once more right before Buy and Confirm**, so an offer found before a turn-in or a change to the list buys nothing ("list changed"). A listing must also have the right item ID, not just the right name.
+- **Non-English clients:** searches wait until the item names in your language have loaded ("try again in a moment") instead of searching the English name. Bag and bank counts and Auction House purchases read while names are still loading are counted once they arrive.
+- Thanks to **Arkosh744** for pull request #1 (tested on a Russian client): the five changes above are ported from it.
 - **Translators:** the `Locales` folder has `enUS.lua` with every text; copy it as `<locale>.lua`, translate, and send it in.
 
 ## 0.8.0

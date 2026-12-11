@@ -128,7 +128,7 @@ ns.NewLocale("enUS", {
     ["Opens the world map with a waypoint on the turn-in."] = true,
     ["Turn-in not known yet"] = true,
     ["Accept this writ once and its turn-in is learned."] = true,
-    ["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them."] = true,
+    ["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them. Completed writs can't be added."] = true,
 
     -- Shopping list and Buy next
     ["Writs shopping list"] = true,
@@ -193,4 +193,6 @@ ns.NewLocale("enUS", {
     ["no answer from the AH"] = true,
     ["no price from the AH"] = true,
     ["purchase not confirmed: check chat"] = true,
+    ["list changed"] = true,
+    ["names still loading; try again"] = true,
 })

@@ -122,10 +122,20 @@ end
 
 -- An item ID seen in the game (bags, AH, tooltip): if it is one of ours, make
 -- sure its name in this language maps to ours before the name is read.
+-- Returns false while it is one of ours and its name has not loaded yet
+-- (the game was asked; GET_ITEM_INFO_RECEIVED follows), else true.
 function ns.NoteID(itemID)
-    if ns.EnglishClient() then return end
+    if ns.EnglishClient() then return true end
     local key = ns.KeyForID(itemID)
-    if key then LearnLocalName(key) end
+    if not key then return true end
+    return LearnLocalName(key) ~= nil
+end
+
+-- True while some of our items' names in this game language have not loaded.
+function ns.LocalNamesLoading()
+    if ns.EnglishClient() then return false end
+    local loaded, total = ns.LoadLocalNames()
+    return loaded < total
 end
 
 -- The name to show and to search for: the game's name on a non-English client
@@ -133,6 +143,26 @@ end
 function ns.LocalName(key)
     if type(key) ~= "string" or ns.EnglishClient() then return key end
     return LearnLocalName(key) or key
+end
+
+-- The name to search the Auction House for: the game's name, or nil on a
+-- non-English client while it is still loading (asked for; try again in a
+-- moment). Searching our English name there would find nothing.
+-- Ported from PR #1 by Arkosh744.
+function ns.SearchName(key)
+    if type(key) ~= "string" or ns.EnglishClient() then return key end
+    if not ns.ItemID(key) then return key end -- no ID to ask the game with: our name is all there is
+    return LearnLocalName(key)
+end
+
+-- Search names for a list of our names, or nil when any is still loading.
+local function SearchNames(keys)
+    local names = {}
+    for index, key in ipairs(keys) do
+        names[index] = ns.SearchName(key)
+        if not names[index] then return nil end
+    end
+    return names
 end
 
 -- Asks the game for every writ's and requested item's name (login, and after
@@ -634,9 +664,13 @@ local function CharacterTable(field)
     return db[field][key]
 end
 
+-- A completed writ counts as off the list (it can't be turned in again), but
+-- stays in the saved selection. Ported from PR #1 by Arkosh744.
 function ns.InList(item)
     local list = CharacterTable("lists")
-    return list ~= nil and list[item] == true
+    if list == nil or list[item] ~= true then return false end
+    local entry = ns.writsByItem[item]
+    return not (entry and ns.Done(entry))
 end
 
 function ns.SetInList(item, on)
@@ -659,7 +693,7 @@ function ns.ListEntries()
     local list, result = CharacterTable("lists"), {}
     if not list then return result end
     for _, entry in ipairs(ns.writs) do
-        if list[entry.item] then result[#result + 1] = entry end
+        if list[entry.item] and not ns.Done(entry) then result[#result + 1] = entry end
     end
     table.sort(result, function(a, b)
         local ta = ns.TIER_ORDER[ns.Tier(a) or ""] or 99
@@ -716,11 +750,14 @@ end
 
 -- After a bag scan: what reached the bags is no longer on its way. Items
 -- used up meanwhile lower the base, so a later delivery still counts.
-function ns.UpdateOnWay()
+-- `skip`: names whose bag count could not be read yet (name still loading).
+function ns.UpdateOnWay(skip)
     local onWay = CharacterTable("onWay")
     if not onWay then return end
     for name, pending in pairs(onWay) do
-        if type(pending) ~= "table" then
+        if skip and skip[name] then
+            -- left as it is until the bags can be read
+        elseif type(pending) ~= "table" then
             onWay[name] = nil
         else
             local bags = ns.owned[name] or 0
@@ -974,8 +1011,11 @@ function ns.Buy(names)
         Report("this Auctionator version has no search API.")
         return
     end
-    local searches = {}
-    for index, name in ipairs(names) do searches[index] = ns.LocalName(name) end
+    local searches = SearchNames(names)
+    if not searches then
+        Report("item names in your game language are still loading; try again in a moment.")
+        return
+    end
     local ok, err = pcall(api.MultiSearchExact, CALLER, searches)
     if not ok then Report("search failed: " .. tostring(err)) end
 end
@@ -1000,11 +1040,18 @@ function ns.ExportToAuctionator(items)
         Report("Auctionator is still scanning. Save the list when it says \"Finished processing\"; it would search right away and cut the scan short.")
         return
     end
+    local keys = {}
+    for index, item in ipairs(items) do keys[index] = item.name end
+    local names = SearchNames(keys)
+    if not names then
+        Report("item names in your game language are still loading; try again in a moment.")
+        return
+    end
     local searchStrings = {}
-    for _, item in ipairs(items) do
+    for index, item in ipairs(items) do
         local ok, text = pcall(api.ConvertToSearchString, CALLER,
-            { searchString = ns.LocalName(item.name), isExact = true, quantity = item.quantity })
-        searchStrings[#searchStrings + 1] = ok and type(text) == "string" and text or ns.LocalName(item.name)
+            { searchString = names[index], isExact = true, quantity = item.quantity })
+        searchStrings[#searchStrings + 1] = ok and type(text) == "string" and text or names[index]
     end
     local ok, err = pcall(api.CreateShoppingList, CALLER, ns.AUCTIONATOR_LIST, searchStrings)
     if not ok then

@@ -125,7 +125,7 @@ ns.NewLocale("deDE", {
     ["Opens the world map with a waypoint on the turn-in."] = "Öffnet die Weltkarte mit einem Wegpunkt auf der Abgabe.",
     ["Turn-in not known yet"] = "Abgabe noch unbekannt",
     ["Accept this writ once and its turn-in is learned."] = "Nimm den Auftrag einmal an, dann wird seine Abgabe gelernt.",
-    ["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them."] = "Setzt diesen Auftrag und seinen Gegenstand auf deine Einkaufsliste. Im Auktionshaus sucht die Liste alles auf einmal und hakt Gekauftes ab.",
+    ["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them. Completed writs can't be added."] = "Setzt diesen Auftrag und seinen Gegenstand auf deine Einkaufsliste. Im Auktionshaus sucht die Liste alles auf einmal und hakt Gekauftes ab. Erledigte Aufträge können nicht hinzugefügt werden.",
 
     -- Shopping list and Buy next
     ["Writs shopping list"] = "Einkaufsliste für Aufträge",
@@ -190,4 +190,6 @@ ns.NewLocale("deDE", {
     ["no answer from the AH"] = "keine Antwort vom AH",
     ["no price from the AH"] = "kein Preis vom AH",
     ["purchase not confirmed: check chat"] = "Kauf nicht bestätigt: Chat prüfen",
+    ["list changed"] = "Liste geändert",
+    ["names still loading; try again"] = "Namen laden noch; erneut versuchen",
 })
