@@ -10,6 +10,14 @@ local IsSecret = ns.IsSecret
 -- (true) or the item a writ requests (false). nil when it is neither.
 local function EntryForItemID(itemID)
     if type(itemID) ~= "number" or IsSecret(itemID) then return nil end
+    ns.NoteID(itemID) -- non-English client: the game's name maps to ours
+    -- By ID first (any game language): writs have no suffix versions, so the
+    -- ID alone says which writ this is.
+    local key = ns.KeyForID(itemID)
+    if key and key:sub(1, #ns.WRIT_PREFIX) == ns.WRIT_PREFIX then
+        local entry = ns.writsByItem[key:sub(#ns.WRIT_PREFIX + 1)]
+        if entry then return entry, true end
+    end
     local name
     if C_Item and C_Item.GetItemNameByID then
         local ok, value = pcall(C_Item.GetItemNameByID, itemID)
@@ -65,7 +73,7 @@ local function AddItemLines(tooltip, entry)
     local r, g, b = unpack(ns.TierColor(tier))
     tooltip:AddLine(" ")
     tooltip:AddLine("Writ item (Writs Ledger)", 0.2, 1, 0.6)
-    tooltip:AddLine(("Requested by %s%s"):format(ns.WritName(entry), tier and (" (" .. tier .. ")") or ""), r, g, b, true)
+    tooltip:AddLine(("Requested by %s%s"):format(ns.LocalName(ns.WritName(entry)), tier and (" (" .. tier .. ")") or ""), r, g, b, true)
     local count, known = ns.Count(entry)
     local haveText = HaveText(entry.item)
     tooltip:AddLine(known and ("Needs %d, %s."):format(count, haveText) or (haveText:gsub("^y", "Y") .. "."), 1, 1, 1, true)
@@ -91,9 +99,9 @@ local function AddWritLines(tooltip, entry)
     local count, known = ns.Count(entry)
     local haveText = HaveText(entry.item)
     if known then
-        tooltip:AddLine(("Requests %d %s (%s)"):format(count, entry.item, haveText), 1, 1, 1, true)
+        tooltip:AddLine(("Requests %d %s (%s)"):format(count, ns.LocalName(entry.item), haveText), 1, 1, 1, true)
     else
-        tooltip:AddLine(("Requests %s (%s)"):format(entry.item, haveText), 1, 1, 1, true)
+        tooltip:AddLine(("Requests %s (%s)"):format(ns.LocalName(entry.item), haveText), 1, 1, 1, true)
     end
 
     local turnIn = ns.TurnIn(entry)

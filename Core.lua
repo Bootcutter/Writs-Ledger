@@ -58,6 +58,170 @@ function ns.CanonicalName(name)
     return byLower[name:lower()] or name
 end
 
+-- Game language ------------------------------------------------------------------
+-- Our names (Data.lua, saved data, the shopping list) are the English ones and
+-- stay the keys everywhere. On a client in another language the game's names
+-- differ, so each item's name is read from the game by item ID:
+--   * registered as an alias of our name, so everything that reads names from
+--     the game (bags, AH, chat, tooltips) maps them to our name with
+--     ns.CanonicalName, as it already does for capitals;
+--   * shown in the table and sent to Auctionator searches (ns.LocalName).
+-- On an English client nothing changes: our names are the game's names.
+-- `/wledger lang test` makes an English client take the other path too.
+
+local localNames = {} -- our name -> the game's name (non-English clients)
+
+function ns.EnglishClient()
+    if db and db.forceLocalNames then return false end
+    local locale = GetLocale and GetLocale() or "enUS"
+    return type(locale) ~= "string" or locale:sub(1, 2) == "en"
+end
+
+-- The game's name for item `itemID`, or nil while it is not loaded (asks the
+-- game to load it; GET_ITEM_INFO_RECEIVED follows).
+local function GameItemName(itemID)
+    if type(itemID) ~= "number" then return nil end
+    local name
+    if C_Item and C_Item.GetItemNameByID then
+        local ok, value = pcall(C_Item.GetItemNameByID, itemID)
+        if ok and type(value) == "string" and not ns.IsSecret(value) and value ~= "" then name = value end
+    end
+    if not name and C_Item and C_Item.RequestLoadItemDataByID then
+        pcall(C_Item.RequestLoadItemDataByID, itemID)
+    end
+    return name
+end
+
+-- Reads and registers the game's name for one of our names (a writ or a
+-- requested item). Returns it, or nil while not loaded.
+local function LearnLocalName(key)
+    local name = localNames[key]
+    if name then return name end
+    name = GameItemName(ns.ItemID(key))
+    if not name then return nil end
+    localNames[key] = name
+    if not byLower[name:lower()] then byLower[name:lower()] = key end
+    return name
+end
+
+-- Our name (key) for an item ID from Data.lua or learned in-game, or nil.
+local keyByID
+function ns.KeyForID(itemID)
+    if type(itemID) ~= "number" or not db then return nil end -- not before the data is loaded
+    if not keyByID then
+        keyByID = {}
+        for name, id in pairs(seedIDs) do keyByID[id] = name end
+        for name, id in pairs(db and db.ids or {}) do
+            if not keyByID[id] and (ns.writsByItem[name] or ns.writsByItem[name:sub(#ns.WRIT_PREFIX + 1)]) then
+                keyByID[id] = name
+            end
+        end
+    end
+    return keyByID[itemID]
+end
+
+-- An item ID seen in the game (bags, AH, tooltip): if it is one of ours, make
+-- sure its name in this language maps to ours before the name is read.
+function ns.NoteID(itemID)
+    if ns.EnglishClient() then return end
+    local key = ns.KeyForID(itemID)
+    if key then LearnLocalName(key) end
+end
+
+-- The name to show and to search for: the game's name on a non-English client
+-- (our name until it has loaded), else our name.
+function ns.LocalName(key)
+    if type(key) ~= "string" or ns.EnglishClient() then return key end
+    return LearnLocalName(key) or key
+end
+
+-- Asks the game for every writ's and requested item's name (login, and after
+-- `/wledger lang`). Returns how many are loaded and how many there are.
+function ns.LoadLocalNames()
+    if ns.EnglishClient() then return 0, 0 end
+    local loaded, total = 0, 0
+    for _, entry in ipairs(ns.writs) do
+        for _, key in ipairs({ ns.WRIT_PREFIX .. entry.item, entry.item }) do
+            if ns.ItemID(key) then
+                total = total + 1
+                if LearnLocalName(key) then loaded = loaded + 1 end
+            end
+        end
+    end
+    return loaded, total
+end
+
+-- /wledger lang: the game language and how many of our items' names in it
+-- have loaded, with a few examples. `test` switches the non-English path on
+-- for an English client (saved), to try it without another client.
+function ns.LanguageCommand(argument)
+    if argument == "test" and db then
+        db.forceLocalNames = not db.forceLocalNames or nil
+        wipe(localNames)
+        ns.Report(db.forceLocalNames and "language test on: names are read from the game by item ID, as on a non-English client."
+            or "language test off.")
+    end
+    local locale = GetLocale and GetLocale() or "?"
+    local translated, texts = ns.TextCoverage()
+    ns.Report(("addon text in %s%s: %d of %d texts translated (the rest show in English). /wledger locale <code> picks another."):format(
+        ns.TextLocale(), ns.textLocale and " (picked)" or "", translated, texts))
+    if ns.EnglishClient() then
+        ns.Report(("game language %s: English names from the built-in data. /wledger lang test tries the other path."):format(locale))
+        return
+    end
+    local loaded, total = ns.LoadLocalNames()
+    ns.Report(("game language %s%s: %d of %d item names read from the game%s."):format(locale,
+        db and db.forceLocalNames and " (test)" or "", loaded, total,
+        loaded < total and "; the rest load in a moment, run it again" or ""))
+    local shown = 0
+    for _, entry in ipairs(ns.writs) do
+        local name = localNames[entry.item]
+        if name and shown < 3 then
+            shown = shown + 1
+            print(("  %s = %s; %s"):format(entry.item, name, localNames[ns.WRIT_PREFIX .. entry.item] or "writ not loaded"))
+        end
+    end
+    if ns.RefreshWindow then ns.RefreshWindow() end
+end
+
+-- /wledger locale deDE: shows the addon's own text in another language
+-- (saved; takes effect after /reload). /wledger locale auto: the game's.
+function ns.LocaleCommand(code)
+    if not db then return end
+    if not code or code == "" then
+        ns.Report(("addon text in %s. Available: %s. /wledger locale <code> or auto, then /reload."):format(
+            ns.TextLocale(), table.concat(ns.AvailableLocales(), ", ")))
+        return
+    end
+    if code:lower() == "auto" then
+        db.textLocale = nil
+        ns.Report("addon text follows the game language after /reload.")
+        return
+    end
+    for _, available in ipairs(ns.AvailableLocales()) do
+        if available:lower() == code:lower() then
+            db.textLocale = available
+            ns.Report(("addon text in %s after /reload. Item and zone names stay in the game's language."):format(available))
+            return
+        end
+    end
+    ns.Report(("no %s texts. Available: %s."):format(code, table.concat(ns.AvailableLocales(), ", ")))
+end
+
+function ns.AvailableLocales()
+    local codes = {}
+    for code in pairs(ns.languages) do codes[#codes + 1] = code end
+    table.sort(codes)
+    return codes
+end
+
+-- Zone names: the map's own name on a non-English client.
+local function MapName(mapID)
+    local info = C_Map and C_Map.GetMapInfo and mapID and C_Map.GetMapInfo(mapID)
+    return info and info.name
+end
+ns.MapName = MapName
+
 -- `seed` is a Data.lua entry, or just { item = name } for a writ learned in-game.
 local function AddWrit(seed)
     if type(seed) == "string" then seed = { item = seed } end
@@ -79,6 +243,8 @@ function ns.InitializeDatabase()
     db.ids = type(db.ids) == "table" and db.ids or {}
     db.writs = type(db.writs) == "table" and db.writs or {}
     if db.openMap == nil then db.openMap = true end -- click a turn-in: open the map
+    -- Text language picked with /wledger locale (nil: the game's).
+    ns.textLocale = type(db.textLocale) == "string" and db.textLocale or nil
     -- Before 0.2.5 one "last scan" time was shared by every realm and faction,
     -- and any AH search counted as a scan; now it is kept per price database.
     db.lastScan = nil
@@ -159,11 +325,20 @@ function ns.Professions(entry)
     return entry.professions or {}
 end
 
--- "Alchemy" or "Alchemy / Engineering"; nil when unknown.
+-- "Alchemy" or "Alchemy / Engineering"; nil when unknown. A key: filters,
+-- sorting and saved data use it. ns.ProfessionText is the same in the text language.
 function ns.Profession(entry)
     local professions = ns.Professions(entry)
     if #professions == 0 then return nil end
     return table.concat(professions, " / ")
+end
+
+function ns.ProfessionText(entry)
+    local professions = ns.Professions(entry)
+    if #professions == 0 then return nil end
+    local texts = {}
+    for index, profession in ipairs(professions) do texts[index] = ns.L[profession] end
+    return table.concat(texts, " / ")
 end
 
 -- Requested count and whether it is known (seen in-game or in the data).
@@ -238,9 +413,12 @@ end
 
 -- Zone name of a turn-in (saved, or from the map).
 function ns.ZoneName(turnIn)
+    if not ns.EnglishClient() then
+        local name = ns.MapName(turnIn.mapID)
+        if name then return name end
+    end
     if turnIn.zone then return turnIn.zone end
-    local info = C_Map and C_Map.GetMapInfo and turnIn.mapID and C_Map.GetMapInfo(turnIn.mapID)
-    return info and info.name or "?"
+    return ns.MapName(turnIn.mapID) or "?"
 end
 
 -- Done writs ------------------------------------------------------------------
@@ -344,6 +522,7 @@ end
 
 function ns.RememberID(name, itemID)
     if not db or type(name) ~= "string" or type(itemID) ~= "number" then return end
+    if db.ids[name] ~= itemID then keyByID = nil end -- ns.KeyForID rebuilds
     db.ids[name] = itemID
 end
 
@@ -778,8 +957,9 @@ local function Report(message)
 end
 ns.Report = Report
 
--- Opens Auctionator's Shopping tab with an exact search for each name. You
--- buy from the results with Auctionator as usual.
+-- Opens Auctionator's Shopping tab with an exact search for each name (our
+-- names; searched in the game's language). You buy from the results with
+-- Auctionator as usual.
 function ns.Buy(names)
     local api = API()
     if not ns.ahOpen then
@@ -794,7 +974,9 @@ function ns.Buy(names)
         Report("this Auctionator version has no search API.")
         return
     end
-    local ok, err = pcall(api.MultiSearchExact, CALLER, names)
+    local searches = {}
+    for index, name in ipairs(names) do searches[index] = ns.LocalName(name) end
+    local ok, err = pcall(api.MultiSearchExact, CALLER, searches)
     if not ok then Report("search failed: " .. tostring(err)) end
 end
 
@@ -821,8 +1003,8 @@ function ns.ExportToAuctionator(items)
     local searchStrings = {}
     for _, item in ipairs(items) do
         local ok, text = pcall(api.ConvertToSearchString, CALLER,
-            { searchString = item.name, isExact = true, quantity = item.quantity })
-        searchStrings[#searchStrings + 1] = ok and type(text) == "string" and text or item.name
+            { searchString = ns.LocalName(item.name), isExact = true, quantity = item.quantity })
+        searchStrings[#searchStrings + 1] = ok and type(text) == "string" and text or ns.LocalName(item.name)
     end
     local ok, err = pcall(api.CreateShoppingList, CALLER, ns.AUCTIONATOR_LIST, searchStrings)
     if not ok then

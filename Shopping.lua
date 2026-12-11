@@ -1,4 +1,5 @@
 local addonName, ns = ...
+local L = ns.L -- the addon's own text in the player's language (Locales/)
 
 -- The shopping list: the writs you ticked in the table, and what each one
 -- needs (the writ itself and its requested items). At the Auction House it
@@ -120,19 +121,19 @@ local function LineTooltip(button)
     local line = button.line
     if not line then return end
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    GameTooltip:SetText(line.name, 1, 1, 1)
-    GameTooltip:AddLine(("Needed: %d. In your bags: %d."):format(line.need, ns.owned[line.name] or 0), 0.8, 0.8, 0.8)
+    GameTooltip:SetText(ns.LocalName(line.name), 1, 1, 1)
+    GameTooltip:AddLine(L["Needed: %d. In your bags: %d."]:format(line.need, ns.owned[line.name] or 0), 0.8, 0.8, 0.8)
     if line.bank > 0 then
-        GameTooltip:AddLine(("In your bank: %d (as of your last visit)."):format(line.bank), 0.4, 0.8, 1)
+        GameTooltip:AddLine(L["In your bank: %d (as of your last visit)."]:format(line.bank), 0.4, 0.8, 1)
     end
     if line.accepted then
-        GameTooltip:AddLine("Accepted: this writ is in your quest log.", 0.4, 1, 0.4)
+        GameTooltip:AddLine(L["Accepted: this writ is in your quest log."], 0.4, 1, 0.4)
     end
     if line.mail > 0 then
-        GameTooltip:AddLine(("Bought and on its way by mail: %d."):format(line.mail), 0.4, 0.8, 1, true)
+        GameTooltip:AddLine(L["Bought and on its way by mail: %d."]:format(line.mail), 0.4, 0.8, 1, true)
     end
-    GameTooltip:AddLine("Click: search for it on the Auction House.", 0.6, 0.6, 0.6)
-    GameTooltip:AddLine("Right-click: take this writ off the list.", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(L["Click: search for it on the Auction House."], 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(L["Right-click: take this writ off the list."], 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
 
@@ -187,16 +188,16 @@ local function Draw()
             if line.isWrit then
                 local r, g, b = unpack(ns.TierColor(ns.Tier(line.entry)))
                 local dim = done and 0.55 or 1
-                button.label:SetText(ns.IconText(line.name, 12) .. line.entry.item .. " |cff808080(writ)|r")
+                button.label:SetText(ns.IconText(line.name, 12) .. ns.LocalName(line.entry.item) .. " |cff808080" .. L["(writ)"] .. "|r")
                 button.label:SetTextColor(r * dim, g * dim, b * dim)
             else
-                button.label:SetText("    " .. ns.IconText(line.name, 12) .. line.name)
+                button.label:SetText("    " .. ns.IconText(line.name, 12) .. ns.LocalName(line.name))
                 local grey = done and 0.55 or 1
                 button.label:SetTextColor(grey, grey, grey)
             end
             local have = math.min(line.have, line.need)
-            local mail = line.mail > 0 and (" |cff66ccff(%d mail)|r"):format(line.mail) or ""
-            local bank = line.bank > 0 and (" |cff66ccff(%d bank)|r"):format(line.bank) or ""
+            local mail = line.mail > 0 and (" |cff66ccff" .. L["(%d mail)"]:format(line.mail) .. "|r") or ""
+            local bank = line.bank > 0 and (" |cff66ccff" .. L["(%d bank)"]:format(line.bank) .. "|r") or ""
             local colour = done and "|cff20ff20" or "|cffffffff"
             button.count:SetText(("%s%s %s%d/%d|r"):format(mail, bank, colour, have, line.need))
             button:Show()
@@ -212,21 +213,21 @@ local function Draw()
         summary.totals = t
         -- Right-aligned values: left / total. A grey * when some missing
         -- lines have no price (the tooltip says how many).
-        local left = (t.left == 0 and t.unpriced == 0) and "|cff20ff20done|r" or ns.FormatMoney(t.left)
+        local left = (t.left == 0 and t.unpriced == 0) and ("|cff20ff20" .. L["done"] .. "|r") or ns.FormatMoney(t.left)
         summary.costValue:SetText(("%s |cff808080/|r %s"):format(left, ns.FormatMoney(t.total)))
-        summary.costLabel:SetText("Left to buy" .. (t.unpriced > 0 and "|cff808080*|r" or ""))
-        summary.repValue:SetText(("%s%d|r|cff808080/|r%d rep"):format(
-            t.ready == t.writs and "|cff20ff20" or "|cffffffff", t.repReady, t.repTotal))
+        summary.costLabel:SetText(L["Left to buy"] .. (t.unpriced > 0 and "|cff808080*|r" or ""))
+        summary.repValue:SetText(("%s%d|r|cff808080/|r%s"):format(
+            t.ready == t.writs and "|cff20ff20" or "|cffffffff", t.repReady, L["%d rep"]:format(t.repTotal)))
         summary:Show()
     else
         summary:Hide()
     end
     emptyText:SetShown(#all == 0)
     moreText:SetShown(#all > MAX_LINES)
-    if #all > MAX_LINES then moreText:SetText(("+%d more"):format(#all - MAX_LINES)) end
+    if #all > MAX_LINES then moreText:SetText(L["+%d more"]:format(#all - MAX_LINES)) end
 
     local missing = #Missing()
-    searchButton:SetText(missing > 0 and ("Search all (%d)"):format(missing) or "Search all")
+    searchButton:SetText(missing > 0 and L["Search all (%d)"]:format(missing) or L["Search all"])
     searchButton:SetEnabled(ns.ahOpen and missing > 0 and not ns.AuctionatorScanning())
     clearButton:SetEnabled(#all > 0)
     -- At the AH, Auctionator searches a new list at once: not while it scans.
@@ -257,7 +258,7 @@ local function CreatePanel()
 
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("Writs shopping list")
+    title:SetText(L["Writs shopping list"])
 
     local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
     close:SetSize(24, 24)
@@ -283,23 +284,21 @@ local function CreatePanel()
         value:SetWordWrap(false)
         return value, name
     end
-    summary.costValue, summary.costLabel = Row("Left to buy", -7) -- "*" added when some lines have no price
-    summary.repValue = Row("Ready to turn in", -24)
+    summary.costValue, summary.costLabel = Row(L["Left to buy"], -7) -- "*" added when some lines have no price
+    summary.repValue = Row(L["Ready to turn in"], -24)
     summary:SetScript("OnEnter", function(self)
         local t = self.totals
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Shopping list totals")
-        GameTooltip:AddLine("Gold: what the missing lines still cost at Auctionator's prices, then the whole "
-            .. "list. What is in your bags, bank or the mail counts as had.", 1, 1, 1, true)
+        GameTooltip:SetText(L["Shopping list totals"])
+        GameTooltip:AddLine(L["Gold: what the missing lines still cost at Auctionator's prices, then the whole list. What is in your bags, bank or the mail counts as had."], 1, 1, 1, true)
         if t and t.unpriced > 0 then
-            GameTooltip:AddLine(("*: %d missing line%s without a price, not counted."):format(
-                t.unpriced, t.unpriced == 1 and "" or "s"), 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine(t.unpriced == 1 and L["*: 1 missing line without a price, not counted."]
+                or L["*: %d missing lines without a price, not counted."]:format(t.unpriced), 0.6, 0.6, 0.6, true)
         end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Reputation: the writs you have the writ and all items for, then every writ on the "
-            .. "list. Base values, before the Diplomat perk.", 1, 1, 1, true)
+        GameTooltip:AddLine(L["Reputation: the writs you have the writ and all items for, then every writ on the list. Base values, before the Diplomat perk."], 1, 1, 1, true)
         if t then
-            GameTooltip:AddLine(("%d of %d writs ready."):format(t.ready, t.writs), 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine(L["%d of %d writs ready."]:format(t.ready, t.writs), 0.6, 0.6, 0.6, true)
         end
         GameTooltip:Show()
     end)
@@ -314,34 +313,31 @@ local function CreatePanel()
     emptyText:SetPoint("TOPLEFT", 12, TOP - 2)
     emptyText:SetWidth(WIDTH - 24)
     emptyText:SetJustifyH("LEFT")
-    emptyText:SetText("Empty. Tick the box at the start of a row in the writ table to add a writ.")
+    emptyText:SetText(L["Empty. Tick the box at the start of a row in the writ table to add a writ."])
 
     moreText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     moreText:SetPoint("TOPLEFT", 28, TOP - MAX_LINES * LINE_HEIGHT - 2)
 
-    searchButton = ns.CreateButton(panel, "Search all", 110, function()
+    searchButton = ns.CreateButton(panel, L["Search all"], 110, function()
         local names = Missing()
         if #names > 0 then ns.Buy(names) end
     end)
     searchButton:SetPoint("BOTTOMLEFT", 10, 10)
     searchButton:SetMotionScriptsWhileDisabled(true)
-    ns.SetSimpleTooltip(searchButton, "Search all",
-        "One exact search in Auctionator's Shopping tab for every line still missing. "
-        .. "Click each listing there to buy it; the lines tick off as you buy.", "ANCHOR_BOTTOM")
+    ns.SetSimpleTooltip(searchButton, L["Search all"],
+        L["One exact search in Auctionator's Shopping tab for every line still missing. Click each listing there to buy it; the lines tick off as you buy."], "ANCHOR_BOTTOM")
 
-    clearButton = ns.CreateButton(panel, "Clear", 60, function() ns.ClearList() end)
+    clearButton = ns.CreateButton(panel, L["Clear"], 60, function() ns.ClearList() end)
     clearButton:SetPoint("BOTTOMRIGHT", -10, 10)
-    ns.SetSimpleTooltip(clearButton, "Clear", "Empties the list.", "ANCHOR_BOTTOM")
+    ns.SetSimpleTooltip(clearButton, L["Clear"], L["Empties the list."], "ANCHOR_BOTTOM")
 
-    exportButton = ns.CreateButton(panel, "To Auctionator", 96, function()
+    exportButton = ns.CreateButton(panel, L["To Auctionator"], 96, function()
         ns.ExportToAuctionator(AllCounts())
     end)
     exportButton:SetPoint("LEFT", searchButton, "RIGHT", 4, 0)
     exportButton:SetMotionScriptsWhileDisabled(true)
-    ns.SetSimpleTooltip(exportButton, "Save to Auctionator",
-        "Saves every line (bought or not), with how many the writs need, as Auctionator's shopping list \""
-        .. ns.AUCTIONATOR_LIST .. "\" (replacing the last one). Use it from Auctionator's Shopping tab, "
-        .. "on any character. At the Auction House, Auctionator searches it right away.", "ANCHOR_BOTTOM")
+    ns.SetSimpleTooltip(exportButton, L["Save to Auctionator"],
+        L["Saves every line (bought or not), with how many the writs need, as Auctionator's shopping list \"%s\" (replacing the last one). Use it from Auctionator's Shopping tab, on any character. At the Auction House, Auctionator searches it right away."]:format(ns.AUCTIONATOR_LIST), "ANCHOR_BOTTOM")
 
     -- Full width, above the other buttons: its label names the item and price.
     local buyNext = ns.CreateBuyNextButton(panel, WIDTH - 20)

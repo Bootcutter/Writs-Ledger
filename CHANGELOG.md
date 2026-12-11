@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0-beta1
+
+- **Works in every game language.** Writs, requested items and quests are now recognised by their item and quest IDs, not by their English names. On a German, French, Chinese or other client, the table, shopping list and tooltips show the game's own item and zone names, and Auctionator searches and Buy next search for those names. Before this, bags, tooltips, searches and purchases only worked on English clients.
+- **/wledger lang** shows the game language and how many item names it has read from the game. `/wledger lang test` lets an English client use the same path, for testing.
+- **Translations: German as the first language.** The writ table's own text (filters, buttons, column headers, status lines, the row tooltip, tier and profession names) follows the game language; German is included, and a first Traditional Chinese (zhTW) version that still needs checking by a native speaker. Texts not translated yet show in English. The shopping list and Buy next are translated too; settings, writ tooltips and chat messages are still English.
+- **/wledger locale deDE** shows the addon's text in another language than the game's (after /reload); `/wledger locale auto` goes back.
+- **Translators:** the `Locales` folder has `enUS.lua` with every text; copy it as `<locale>.lua`, translate, and send it in.
+
 ## 0.8.0
 
 - **Writs are one turn-in per character now**, not daily. A done writ stays done: the Done column, the row tooltip and the writ tooltip no longer clear at the daily reset. Done is read from the game's quest completion flag for each writ's quest ID (built in, or learned from your quest log), so writs turned in before installing the addon count too.

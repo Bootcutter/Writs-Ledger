@@ -78,3 +78,19 @@
 - [ ] New built-in turn-ins, when one of these writs comes up: Dark Iron Bomb, Ebon Shiv, Field Repair Bot 74A (map 2482 opens Mount Hyjal, checked 2026-12-07; the NPC still needs the quest marker), Frostsaber Boots, Ghostweave Vest (a tombstone in Western Plaguelands), Gnomish Alarm-O-Bot, Goblin Jumper Cables XL, Imperial Plate Chest, Lifelike Mechanical Toad, Radiant Circlet. The quest marker should agree with the row.
 - [x] Wicked Leather Bracers: turn-in now Eastern Plaguelands 71.8, 50.3; the quest marker should be there. 2026-12-07: opens at Light's Hope Chapel.
 - [x] Phoenix Pants: we keep Alterac Mountains 80.5, 66.9 (AllTheThings says 80.2, 62.6). Check where the marker is. 2026-12-07: Bath'rah, where the Whirlwind Axe quest is handed in; our point is right.
+
+## 0.9.0 (game language, branch feature/localization)
+
+On an English client, first check nothing changed, then try the other path with `/wledger lang test` (turn it off again with the same command).
+
+- [ ] English client, test off: `/wledger lang` says "English names from the built-in data". Table, shopping list, tooltips, Buy next, Search all and To Auctionator work exactly as in 0.8.0.
+- [ ] `/wledger lang test`: "language test on", then "N of 300 item names read from the game" (run again if not all loaded) and three example lines "<item> = <game name>; <writ name>". Names should match the built-in ones except, at most, capitals.
+- [ ] With test on: the table shows names, Have counts (bags and bank) and Done as before; hover a writ in your bags: the Writs Ledger lines show. Hover a requested item of a writ on your list: "Writ item" note.
+- [ ] With test on, at the AH: Buy next finds, buys and ticks off an item and a writ; a price click and Search all find results; To Auctionator saves the list. Zones in the Zone column and filter come from the map names.
+- [ ] With test on: accept a writ (turn-in learned, "accepted" in the shopping list), turn it in (Done check).
+- [ ] `/wledger lang test` again: "language test off". /reload: still off.
+- [ ] `/wledger locale` lists "deDE, enUS". `/wledger locale deDE`, /reload: the writ table is in German: tier boxes "Geselle (175)" etc., Beruf / Gebiete buttons, "Nur was ich habe", "Suche", "Nur beides im AH", "Erledigte ausblenden", "Vollscan", "Einkaufsliste (N)", column headers (Erl., Abgabe, Auftr., Teile, Habe:, Kauf:), the status line "N Aufträge angezeigt ... N von 150 erledigt.", "Letzter Scan: ...", the hint line, the Profession column (Schneiderei ...), and the row tooltip. Umlauts show correctly. Nothing overlaps or is cut off; note any header or button that is too narrow.
+- [ ] German text: search "schneiderei" and "geselle" find those writs; the English words still work too.
+- [ ] German text: shopping list, settings menu and chat messages are still English (expected). `/wledger lang`: "addon text in deDE (picked): N of N texts translated".
+- [ ] `/wledger locale auto`, /reload: back to English.
+- [ ] Non-English client (German, French, Chinese...): `/wledger lang` shows the language and the names loaded; item names in the table and tooltips are in that language; bags, AH searches, Buy next and purchases work. Profession names, NPC names and the addon's own text stay English for now.

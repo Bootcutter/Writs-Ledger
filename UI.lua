@@ -1,4 +1,5 @@
 local addonName, ns = ...
+local L = ns.L -- the addon's own text in the player's language (Locales/)
 
 -- The writ table window. One row per writ:
 --   [list] Writ (tier colour) xN | Profession | Turn-in
@@ -153,7 +154,8 @@ end
 -- Everything the search box looks in, lower case: the item, its professions,
 -- tier, turn-in zone and NPC.
 local function SearchText(entry)
-    local parts = { entry.item, ns.Profession(entry) or "", ns.Tier(entry) or "" }
+    local parts = { entry.item, ns.LocalName(entry.item), ns.Profession(entry) or "", ns.ProfessionText(entry) or "",
+        ns.Tier(entry) or "", L[ns.Tier(entry) or ""] }
     local turnIn = ns.TurnIn(entry)
     if turnIn then
         parts[#parts + 1] = ns.ZoneName(turnIn) or ""
@@ -197,7 +199,7 @@ local function ZoneGroups()
         return a.name < b.name
     end)
     for _, group in ipairs(groups) do
-        if group.name == "~" then group.name = "Not learned yet" end
+        if group.name == "~" then group.name = L["Not learned yet"] end
         table.sort(group.zones, function(a, b) return a.name < b.name end)
         for _, zone in ipairs(group.zones) do zone.count = counts[zone.name] end
     end
@@ -244,7 +246,7 @@ local function Matches(entry)
 end
 
 local function SortValue(entry, key)
-    if key == "name" then return entry.item:lower() end
+    if key == "name" then return ns.LocalName(entry.item):lower() end
     if key == "profession" then return (ns.Profession(entry) or "~"):lower() end
     if key == "tier" then return ns.TIER_ORDER[ns.Tier(entry) or ""] or 99 end
     -- Have columns: most first (a plain click puts what you have on top).
@@ -342,7 +344,7 @@ end
 
 local function AgeText(age)
     if not age or age < 1 then return "" end
-    return (" |cff808080%dd|r"):format(age)
+    return " |cff808080" .. L["%dd"]:format(age) .. "|r" -- days
 end
 
 local NOT_ON_AH = "|cffff5050"
@@ -389,9 +391,9 @@ local function DrawRow(row, entry)
     local need = ""
     if not known then need = " |cff808080x?|r"
     elseif count > 1 then need = " |cff9a9a9ax" .. count .. "|r" end
-    row.cells.name:SetText(ns.IconText(entry.item) .. entry.item .. need)
+    row.cells.name:SetText(ns.IconText(entry.item) .. ns.LocalName(entry.item) .. need)
     row.cells.name:SetTextColor(r, g, b)
-    row.cells.prof:SetText(ns.Profession(entry) or "|cff808080?|r")
+    row.cells.prof:SetText(ns.ProfessionText(entry) or "|cff808080?|r")
 
     -- Have: writ (check), items ("2/5", green when enough), done (check).
     -- Empty cells mean no.
@@ -442,23 +444,24 @@ end
 local function LastScanText()
     local progress = ns.ScanProgress()
     if progress then
-        return ("|cffffd100Auctionator scanning... %d%%|r"):format(math.floor(progress * 100 + 0.5))
+        return "|cffffd100" .. L["Auctionator scanning... %d%%"]:format(math.floor(progress * 100 + 0.5)) .. "|r"
     end
     local text
     local last = ns.LastScan()
     if not last then
-        text = "Last scan: never"
+        text = L["Last scan: never"]
     else
         local seconds = math.max(0, time() - last)
-        if seconds < 60 then text = "Last scan: just now"
-        elseif seconds < 3600 then text = ("Last scan: %d min ago"):format(seconds / 60)
-        elseif seconds < 86400 then text = ("Last scan: %d h ago"):format(seconds / 3600)
-        else text = ("Last scan: %d days ago"):format(seconds / 86400) end
+        if seconds < 60 then text = L["Last scan: just now"]
+        elseif seconds < 3600 then text = L["Last scan: %d min ago"]:format(seconds / 60)
+        elseif seconds < 86400 then text = L["Last scan: %d h ago"]:format(seconds / 3600)
+        else text = L["Last scan: %d days ago"]:format(seconds / 86400) end
     end
     -- Most prices older than today: say so (writ prices swing from day to day).
     local age = ns.TypicalPriceAge()
     if age and age >= 1 then
-        text = ("|cffffd100Prices %d day%s old.|r  %s"):format(age, age == 1 and "" or "s", text)
+        local old = age == 1 and L["Prices 1 day old."] or L["Prices %d days old."]:format(age)
+        text = ("|cffffd100%s|r  %s"):format(old, text)
     end
     return text
 end
@@ -466,7 +469,7 @@ end
 -- "  12 of 150 done." for this character.
 local function DoneText()
     local done, total = ns.DoneCount()
-    return ("  %d of %d done."):format(done, total)
+    return "  " .. L["%d of %d done."]:format(done, total)
 end
 
 -- The sorted column: its header in white on a gold band with an arrow
@@ -533,14 +536,14 @@ local function DrawRows()
     end
     local where = ""
     if not ns.ahOpen then
-        where = "  |cffff8080Open the Auction House to buy or scan.|r"
+        where = "  |cffff8080" .. L["Open the Auction House to buy or scan."] .. "|r"
     elseif ns.AuctionatorScanning() then
-        where = "  |cffffd100Buy is paused until Auctionator's scan finishes.|r"
+        where = "  |cffffd100" .. L["Buy is paused until Auctionator's scan finishes."] .. "|r"
     end
-    statusText:SetText(("%d writs shown, %d with writ and item both on the AH.%s%s"):format(#list, onAH, DoneText(), where))
+    statusText:SetText(L["%d writs shown, %d with writ and item both on the AH."]:format(#list, onAH) .. DoneText() .. where)
     scanButton:SetEnabled(ns.ahOpen and not ns.AuctionatorScanning())
     lastScanText:SetText(LastScanText())
-    listButton:SetText(("Shopping list (%d)"):format(#ns.ListEntries()))
+    listButton:SetText(L["Shopping list (%d)"]:format(#ns.ListEntries()))
     -- Header box: ticked when every writ shown is on the list.
     if headerCheck then
         local allIn = #list > 0
@@ -559,14 +562,14 @@ local function RefreshTierButtons()
         button.label:SetTextColor(on and r or r * 0.35, on and g or g * 0.35, on and b or b * 0.35)
         button.check:SetShown(on)
     end
-    professionButton:SetText("Profession: " .. (state.profession or "All"))
-    local label = "All"
+    professionButton:SetText(L["Profession: %s"]:format(state.profession and L[state.profession] or L["All"]))
+    local label = L["All"]
     if state.zones then
         local picked, count = nil, 0
         for zone in pairs(state.zones) do picked, count = zone, count + 1 end
-        label = count == 0 and "None" or count == 1 and picked or (count .. " selected")
+        label = count == 0 and L["None"] or count == 1 and L[picked] or L["%d selected"]:format(count)
     end
-    zoneButton:SetText("Zones: " .. label)
+    zoneButton:SetText(L["Zones: %s"]:format(label))
 end
 
 -- Only the scan text at the top (cheap; called on every scan progress step).
@@ -590,82 +593,83 @@ local function ShowRowTooltip(row, click)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     local tier = ns.Tier(entry)
     local r, g, b = unpack(ns.TierColor(tier))
-    GameTooltip:SetText(ns.WritName(entry), r, g, b)
+    GameTooltip:SetText(ns.LocalName(ns.WritName(entry)), r, g, b)
     local rep = ns.TIER_REP[tier or ""]
-    GameTooltip:AddLine((tier and (tier .. " writ") or "Unknown tier") .. " - " .. (ns.Profession(entry) or "unknown profession"), 1, 1, 1)
-    if rep then GameTooltip:AddLine(("%d reputation per turn-in"):format(rep), r, g, b) end
+    GameTooltip:AddLine((tier and L["%s writ"]:format(L[tier]) or L["Unknown tier"]) .. " - "
+        .. (ns.ProfessionText(entry) or L["unknown profession"]), 1, 1, 1)
+    if rep then GameTooltip:AddLine(L["%d reputation per turn-in"]:format(rep), r, g, b) end
     local count, known = ns.Count(entry)
-    GameTooltip:AddLine(known and ("Requests %d %s"):format(count, entry.item)
-        or ("Requests %s (count not seen yet; right-click the writ to learn it)"):format(entry.item), 1, 1, 1, true)
+    GameTooltip:AddLine(known and L["Requests %d %s"]:format(count, ns.LocalName(entry.item))
+        or L["Requests %s (count not seen yet; right-click the writ to learn it)"]:format(ns.LocalName(entry.item)), 1, 1, 1, true)
     -- Where what you have is: bags, and the bank as of your last visit.
     local writs, items, writBank, itemBank = OwnedCounts(entry)
     local function Where(total, bank)
-        if total == 0 then return "none" end
-        if bank == 0 then return total .. " in bags" end
-        if bank == total then return total .. " in bank" end
-        return ("%d in bags, %d in bank"):format(total - bank, bank)
+        if total == 0 then return L["none"] end
+        if bank == 0 then return L["%d in bags"]:format(total) end
+        if bank == total then return L["%d in bank"]:format(total) end
+        return L["%d in bags, %d in bank"]:format(total - bank, bank)
     end
     if writs > 0 or items > 0 then
-        GameTooltip:AddLine(("You have: writ %s; items %s."):format(Where(writs, writBank), Where(items, itemBank)),
+        GameTooltip:AddLine(L["You have: writ %s; items %s."]:format(Where(writs, writBank), Where(items, itemBank)),
             0.4, 0.8, 1, true)
     end
     if writBank > 0 or itemBank > 0 then
-        GameTooltip:AddLine("Bank as of your last visit.", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L["Bank as of your last visit."], 0.6, 0.6, 0.6)
     end
     if ns.Done(entry) then
-        GameTooltip:AddLine("Already done on this character.", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L["Already done on this character."], 0.6, 0.6, 0.6)
     end
     if ns.InList(entry.item) then
-        GameTooltip:AddLine("On your shopping list.", 0.4, 0.8, 1)
+        GameTooltip:AddLine(L["On your shopping list."], 0.4, 0.8, 1)
     end
     local turnIn, source = ns.TurnIn(entry)
     if turnIn then
         local continent = ns.Continent(entry)
         -- A confirmed point has no NPC name; the data's name still applies.
-        local npc = turnIn.npc or (entry.turnIn and entry.turnIn.npc) or "the map marker"
-        GameTooltip:AddLine(("Turn-in: %s, %s %.1f, %.1f"):format(npc, ns.ZoneName(turnIn),
+        local npc = turnIn.npc or (entry.turnIn and entry.turnIn.npc) or L["the map marker"]
+        GameTooltip:AddLine(L["Turn-in: %s, %s %.1f, %.1f"]:format(npc, ns.ZoneName(turnIn),
             turnIn.x * 100, turnIn.y * 100), 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(("%sClick the row to pin it on the map."):format(
-            continent and (continent .. ". ") or ""), 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine((continent and (continent .. ". ") or "") .. L["Click the row to pin it on the map."],
+            0.6, 0.6, 0.6, true)
         -- Only worth a line when it needs attention.
         if source == "differs" then
-            GameTooltip:AddLine("Your quest log showed another point: /wledger report", 1, 0.82, 0, true)
+            GameTooltip:AddLine(L["Your quest log showed another point: /wledger report"], 1, 0.82, 0, true)
         end
     else
-        GameTooltip:AddLine("Turn-in: not known yet. Accept this writ once and it is learned.", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L["Turn-in: not known yet. Accept this writ once and it is learned."], 0.6, 0.6, 0.6, true)
     end
     local writPrice, itemPrice, _, writAge, itemAge = ns.Prices(entry)
     local function AgeLine(age)
         if not age then return "" end
-        if age < 1 then return " (today)" end
-        return (" (%d day%s old)"):format(age, age == 1 and "" or "s")
+        if age < 1 then return " " .. L["(today)"] end
+        return " " .. (age == 1 and L["(1 day old)"] or L["(%d days old)"]:format(age))
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Writ", ns.FormatMoney(writPrice) .. AgeLine(writAge), 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Item" .. (known and count > 1 and (" x" .. count) or ""),
+    GameTooltip:AddDoubleLine(L["Writ"], ns.FormatMoney(writPrice) .. AgeLine(writAge), 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L["Item"] .. (known and count > 1 and (" x" .. count) or ""),
         ns.FormatMoney(itemPrice) .. AgeLine(itemAge), 1, 1, 1, 1, 1, 1)
     local writOn, itemOn = ns.OnAH(writPrice, writAge), ns.OnAH(itemPrice, itemAge)
     local itemID = ns.ItemID(entry.item)
     if itemID and ns.HasSuffixVersions(itemID) then
-        GameTooltip:AddLine(("Also sold as random-enchant versions (\"%s of ...\"). The item price and "
-            .. "Buy next count only the plain %s."):format(entry.item, entry.item), 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L["Also sold as random-enchant versions (\"%s of ...\"). The item price and Buy next count only the plain %s."]:format(ns.LocalName(entry.item), ns.LocalName(entry.item)), 0.6, 0.6, 0.6, true)
     end
     if not (writOn and itemOn) then
-        local missing = (not writOn and not itemOn) and "Neither the writ nor the item was"
-            or (not writOn and "The writ was" or "The item was")
-        GameTooltip:AddLine(missing .. " on the Auction House in the last scan.", 1, 0.31, 0.31, true)
+        local missing = (not writOn and not itemOn) and L["Neither the writ nor the item was on the Auction House in the last scan."]
+            or (not writOn and L["The writ was not on the Auction House in the last scan."]
+                or L["The item was not on the Auction House in the last scan."])
+        GameTooltip:AddLine(missing, 1, 0.31, 0.31, true)
     end
     if not ns.ItemID(ns.WritName(entry)) or not ns.ItemID(entry.item) then
-        GameTooltip:AddLine("Missing prices fill in after the item has been seen once (Scan, or in your bags).", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L["Missing prices fill in after the item has been seen once (Scan, or in your bags)."], 0.6, 0.6, 0.6, true)
     end
     if type(click) == "string" then
         GameTooltip:AddLine(" ")
         if not ns.ahOpen then
-            GameTooltip:AddLine("Open the Auction House to buy.", 1, 0.5, 0.5, true)
+            GameTooltip:AddLine(L["Open the Auction House to buy."], 1, 0.5, 0.5, true)
         elseif ns.AuctionatorScanning() then
-            GameTooltip:AddLine("Buying is paused until Auctionator's scan finishes.", 1, 0.82, 0, true)
+            GameTooltip:AddLine(L["Buying is paused until Auctionator's scan finishes."], 1, 0.82, 0, true)
         else
-            GameTooltip:AddLine("Click: search Auctionator's Shopping tab for " .. click .. ".", 0.25, 1, 0.25, true)
+            GameTooltip:AddLine(L[click], 0.25, 1, 0.25, true)
         end
     end
     GameTooltip:Show()
@@ -777,7 +781,9 @@ local function CreateRow(parent, index)
                 if key == "item" then return { entry.item } end
                 return { ns.WritName(entry), entry.item }
             end
-            local what = key == "writ" and "the writ" or key == "item" and "the item" or "the writ and the item"
+            local what = key == "writ" and "Click: search Auctionator's Shopping tab for the writ."
+                or key == "item" and "Click: search Auctionator's Shopping tab for the item."
+                or "Click: search Auctionator's Shopping tab for the writ and the item."
             owner:SetScript("OnClick", function()
                 if row.entry then ns.Buy(Names(row.entry)) end
             end)
@@ -807,17 +813,17 @@ local function CreateRow(parent, index)
                 local entry = row.entry
                 GameTooltip:SetOwner(self, "ANCHOR_TOP")
                 if entry and ns.TurnIn(entry) then
-                    GameTooltip:SetText("Show on map")
+                    GameTooltip:SetText(L["Show on map"])
                     if not ns.OpenMapOnClick() then
-                        GameTooltip:AddLine("Sets a waypoint on the turn-in (\"Open map on turn-in click\" is off).", 1, 1, 1, true)
+                        GameTooltip:AddLine(L["Sets a waypoint on the turn-in (\"Open map on turn-in click\" is off)."], 1, 1, 1, true)
                     elseif ns.ahOpen then
-                        GameTooltip:AddLine("Opens the world map with a waypoint on the turn-in. This closes the Auction House.", 1, 1, 1, true)
+                        GameTooltip:AddLine(L["Opens the world map with a waypoint on the turn-in. This closes the Auction House."], 1, 1, 1, true)
                     else
-                        GameTooltip:AddLine("Opens the world map with a waypoint on the turn-in.", 1, 1, 1, true)
+                        GameTooltip:AddLine(L["Opens the world map with a waypoint on the turn-in."], 1, 1, 1, true)
                     end
                 else
-                    GameTooltip:SetText("Turn-in not known yet")
-                    GameTooltip:AddLine("Accept this writ once and its turn-in is learned.", 1, 1, 1, true)
+                    GameTooltip:SetText(L["Turn-in not known yet"])
+                    GameTooltip:AddLine(L["Accept this writ once and its turn-in is learned."], 1, 1, 1, true)
                 end
                 GameTooltip:Show()
             end)
@@ -849,9 +855,8 @@ local function CreateRow(parent, index)
     listCheck:SetScript("OnClick", function(self)
         if row.entry then ns.SetInList(row.entry.item, self:GetChecked()) end -- redraws
     end)
-    SetSimpleTooltip(listCheck, "Shopping list",
-        "Adds this writ and its requested item to your shopping list. At the Auction House the list "
-        .. "searches for everything at once and ticks items off as you buy them.")
+    SetSimpleTooltip(listCheck, L["Shopping list"],
+        L["Adds this writ and its requested item to your shopping list. At the Auction House the list searches for everything at once and ticks items off as you buy them."])
     row.listCheck = listCheck
 
     row:RegisterForClicks("LeftButtonUp")
@@ -955,7 +960,7 @@ local function DrawZonePopup()
             check:ClearAllPoints()
             check:SetPoint("TOPLEFT", zonePopup, "TOPLEFT", x + 14, -34 - row * ZONE_ROW_HEIGHT)
             check.label:SetFontObject("GameFontHighlightSmall")
-            check.label:SetText(("%s |cff808080(%d)|r"):format(zone.name, zone.count))
+            check.label:SetText(("%s |cff808080(%d)|r"):format(L[zone.name], zone.count))
             check:SetChecked(ZoneOn(zone.name))
             check:SetScript("OnClick", function(self)
                 SetZones({ zone.name }, self:GetChecked())
@@ -983,13 +988,13 @@ local function CreateZonePopup()
     zonePopup:EnableMouse(true) -- clicks do not fall through to the rows
     zonePopup:Hide()
 
-    local all = CreateButton(zonePopup, "All", 60, function()
+    local all = CreateButton(zonePopup, L["All"], 60, function()
         state.zones = nil
         SetZones({}, true)
         DrawZonePopup()
     end)
     all:SetPoint("TOPLEFT", 10, -8)
-    local none = CreateButton(zonePopup, "None", 60, function()
+    local none = CreateButton(zonePopup, L["None"], 60, function()
         local names = {}
         for _, group in ipairs(ZoneGroups()) do
             for _, zone in ipairs(group.zones) do names[#names + 1] = zone.name end
@@ -998,7 +1003,7 @@ local function CreateZonePopup()
         DrawZonePopup()
     end)
     none:SetPoint("LEFT", all, "RIGHT", 4, 0)
-    local close = CreateButton(zonePopup, "Close", 60, function() zonePopup:Hide() end)
+    local close = CreateButton(zonePopup, L["Close"], 60, function() zonePopup:Hide() end)
     close:SetPoint("TOPRIGHT", -10, -8)
 end
 
@@ -1160,7 +1165,7 @@ Layout = function()
             header:ClearAllPoints()
             header:SetPoint("TOPLEFT", frame, "TOPLEFT", column.x, HEADER_Y)
             header:SetWidth(column.width)
-            header.text:SetText(short and column.shortTitle or column.title)
+            header.text:SetText(L[short and column.shortTitle or column.title])
         end
         for _, row in ipairs(rows) do
             local slot, text = row.slots[column.key], row.cells[column.key]
@@ -1246,7 +1251,7 @@ local function CreateWindow()
     -- tier, and the tier sets the reputation it gives.
     local tierLegend = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     tierLegend:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -36)
-    tierLegend:SetText("Tier (rep per turn-in):")
+    tierLegend:SetText(L["Tier (rep per turn-in):"])
     x = x + tierLegend:GetStringWidth() + 8
     -- No Apprentice or Unknown box: no writ has those tiers, so they filtered
     -- nothing. Such writs still show (state.tiers keeps them on).
@@ -1263,12 +1268,11 @@ local function CreateWindow()
         box:SetColorTexture(0, 0, 0, 0.5)
         button.label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         button.label:SetPoint("LEFT", 18, 0)
-        button.label:SetText(("%s (%d)"):format(tier, ns.TIER_REP[tier]))
+        button.label:SetText(("%s (%d)"):format(L[tier], ns.TIER_REP[tier]))
         button:SetWidth(button.label:GetStringWidth() + 26)
-        SetSimpleTooltip(button, tier .. " writs",
-            ("Writs with names in this colour are %s writs. Each turn-in gives %d reputation "
-                .. "(up to 10%% more with the Legacy perk Diplomat). Click to show or hide them.")
-                :format(tier, ns.TIER_REP[tier]))
+        SetSimpleTooltip(button, L["%s writs"]:format(L[tier]),
+            L["Writs with names in this colour are %s writs. Each turn-in gives %d reputation (up to 10%% more with the Legacy perk Diplomat). Click to show or hide them."]
+                :format(L[tier], ns.TIER_REP[tier]))
         button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -32)
         x = x + button:GetWidth() + 4
         button:SetScript("OnClick", function()
@@ -1283,7 +1287,8 @@ local function CreateWindow()
     -- Second filter row: cycle buttons. Left-click: next value; right-click:
     -- previous; the list wraps through "All".
     local function CycleButton(label, values, get, set)
-        local button = CreateButton(frame, label .. ": All", 180, function(_, mouseButton)
+        -- Its text ("Profession: All") is set by RefreshTierButtons, in the text language.
+        local button = CreateButton(frame, label, 180, function(_, mouseButton)
             local options = values()
             local index = 0
             for i, value in ipairs(options) do
@@ -1303,13 +1308,12 @@ local function CreateWindow()
     professionButton = CycleButton("Profession", Professions,
         function() return state.profession end, function(value) state.profession = value end)
     professionButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -58) -- row 2: pickers (shown with its column)
-    SetSimpleTooltip(professionButton, "Profession", "Left-click: next profession. Right-click: previous.")
+    SetSimpleTooltip(professionButton, L["Profession"], L["Left-click: next profession. Right-click: previous."])
 
-    zoneButton = CreateButton(frame, "Zones: All", 180, ToggleZonePopup)
+    zoneButton = CreateButton(frame, L["Zones: %s"]:format(L["All"]), 180, ToggleZonePopup)
     -- Placed by Layout(): right of Profession, or first when Profession is hidden.
-    SetSimpleTooltip(zoneButton, "Turn-in zones",
-        "Pick the zones to show, grouped by continent; a continent's box ticks all its zones. "
-        .. "Not learned yet: writs whose turn-in is unknown (accept that writ once).")
+    SetSimpleTooltip(zoneButton, L["Turn-in zones"],
+        L["Pick the zones to show, grouped by continent; a continent's box ticks all its zones. Not learned yet: writs whose turn-in is unknown (accept that writ once)."])
 
     local owned = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     owned:SetSize(22, 22)
@@ -1317,7 +1321,7 @@ local function CreateWindow()
     owned:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -82) -- row 3: the filter checkboxes
     local ownedLabel = owned:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     ownedLabel:SetPoint("LEFT", owned, "RIGHT", 0, 0)
-    ownedLabel:SetText("Only what I have")
+    ownedLabel:SetText(L["Only what I have"])
     owned:SetScript("OnClick", function(self)
         state.ownedOnly = self:GetChecked() and true or false
         state.offset = 0
@@ -1330,7 +1334,7 @@ local function CreateWindow()
     search:SetPoint("LEFT", zoneButton, "RIGHT", 14, 0)
     local searchHint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     searchHint:SetPoint("LEFT", 2, 0)
-    searchHint:SetText("Search")
+    searchHint:SetText(L["Search"])
     -- Small x inside the box's right end, shown while there is text: clears it.
     search:SetTextInsets(0, 16, 0, 0)
     local clear = CreateFrame("Button", nil, search)
@@ -1356,9 +1360,8 @@ local function CreateWindow()
     end)
     search:SetScript("OnEscapePressed", search.ClearFocus)
     search:SetScript("OnEnterPressed", search.ClearFocus)
-    SetSimpleTooltip(search, "Search",
-        "Item, profession, tier, turn-in zone or NPC. Several words must all match: "
-        .. "tailoring tanaris finds Tailoring writs handed in in Tanaris.", "ANCHOR_BOTTOM")
+    SetSimpleTooltip(search, L["Search"],
+        L["Item, profession, tier, turn-in zone or NPC. Several words must all match: tailoring tanaris finds Tailoring writs handed in in Tanaris."], "ANCHOR_BOTTOM")
 
     local bothOnAH = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     bothOnAH:SetSize(22, 22)
@@ -1366,26 +1369,23 @@ local function CreateWindow()
     bothOnAH:SetPoint("LEFT", ownedLabel, "RIGHT", 18, 0)
     local bothOnAHLabel = bothOnAH:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     bothOnAHLabel:SetPoint("LEFT", bothOnAH, "RIGHT", 0, 0)
-    bothOnAHLabel:SetText("Only both on AH")
+    bothOnAHLabel:SetText(L["Only both on AH"])
     bothOnAH:SetScript("OnClick", function(self)
         state.bothOnAH = self:GetChecked() and true or false
         state.offset = 0
         ns.RefreshWindow()
     end)
-    SetSimpleTooltip(bothOnAH, "Only both on the AH",
-        "Shows only writs where both the writ and the item it asks for were on the Auction House "
-        .. "in the last scan. Lines where one is missing are tinted red, and the missing price is red.")
+    SetSimpleTooltip(bothOnAH, L["Only both on the AH"],
+        L["Shows only writs where both the writ and the item it asks for were on the Auction House in the last scan. Lines where one is missing are tinted red, and the missing price is red."])
 
-    scanButton = CreateButton(frame, "Full Scan", 80, function()
+    scanButton = CreateButton(frame, L["Full Scan"], 80, function()
         ns.Scan()
     end)
     scanButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -32)
     scanButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Auctionator Full Scan")
-        GameTooltip:AddLine("Runs Auctionator's full scan: every auction in one request, done in seconds. "
-            .. "The server allows one every 15 minutes; Auctionator says in chat when the next is possible. "
-            .. "The table updates when the scan finishes.", 1, 1, 1, true)
+        GameTooltip:SetText(L["Auctionator Full Scan"])
+        GameTooltip:AddLine(L["Runs Auctionator's full scan: every auction in one request, done in seconds. The server allows one every 15 minutes; Auctionator says in chat when the next is possible. The table updates when the scan finishes."], 1, 1, 1, true)
         GameTooltip:Show()
     end)
     scanButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1434,10 +1434,10 @@ local function CreateWindow()
         header:SetScript("OnEnter", function(self)
             local short = column.shortTitle and not ns.ColumnSetting("fullPrices")
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(short and column.shortTitle or column.title)
+            GameTooltip:SetText(L[short and column.shortTitle or column.title])
             local tip = short and column.shortTip or column.tip
-            if tip then GameTooltip:AddLine(tip, 1, 1, 1, true) end
-            GameTooltip:AddLine((column.sort and "Click to sort. " or "") .. "Right-click: choose the columns.",
+            if tip then GameTooltip:AddLine(L[tip], 1, 1, 1, true) end
+            GameTooltip:AddLine((column.sort and L["Click to sort. "] or "") .. L["Right-click: choose the columns."],
                 0.6, 0.6, 0.6, true)
             GameTooltip:Show()
         end)
@@ -1475,7 +1475,7 @@ local function CreateWindow()
         separator:SetColorTexture(1, 0.82, 0, 0.35)
         separator:SetWidth(1)
         local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        label:SetText(group.label)
+        label:SetText(L[group.label])
         group.separator, group.labelText = separator, label
     end
 
@@ -1511,22 +1511,21 @@ local function CreateWindow()
     hideDoneCheck:SetPoint("LEFT", bothOnAHLabel, "RIGHT", 18, 0)
     local hideDoneLabel = hideDoneCheck:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hideDoneLabel:SetPoint("LEFT", hideDoneCheck, "RIGHT", 0, 0)
-    hideDoneLabel:SetText("Hide completed")
+    hideDoneLabel:SetText(L["Hide completed"])
     hideDoneCheck:SetScript("OnClick", function(self)
         state.hideDone = self:GetChecked() and true or false
         state.offset = 0
         ns.RefreshWindow()
     end)
-    SetSimpleTooltip(hideDoneCheck, "Hide completed",
-        "Hides the writs this character has already turned in (a check in the Done column). "
-        .. "Each writ can be turned in once per character.")
+    SetSimpleTooltip(hideDoneCheck, L["Hide completed"],
+        L["Hides the writs this character has already turned in (a check in the Done column). Each writ can be turned in once per character."])
 
-    listButton = CreateButton(frame, "Shopping list (0)", 130, function()
+    listButton = CreateButton(frame, L["Shopping list (%d)"]:format(0), 130, function()
         if ns.ToggleShoppingList then ns.ToggleShoppingList() end
     end)
     listButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -58)
-    SetSimpleTooltip(listButton, "Shopping list",
-        "Shows or hides the shopping list. Tick the box at the start of a row to add a writ.")
+    SetSimpleTooltip(listButton, L["Shopping list"],
+        L["Shows or hides the shopping list. Tick the box at the start of a row to add a writ."])
 
     statusText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     statusText:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 26)
@@ -1534,7 +1533,7 @@ local function CreateWindow()
 
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 10) -- own line: fits a narrow window
-    hint:SetText("Click a price to buy it (at the AH), a turn-in for the map, a row to pin it. Shift-click links the writ.")
+    hint:SetText(L["Click a price to buy it (at the AH), a turn-in for the map, a row to pin it. Shift-click links the writ."])
 
     -- Prices change as Auctionator scans; refresh now and then while shown.
     local elapsedSinceRefresh = 0
@@ -1720,7 +1719,7 @@ if not okPanel then settingsSlider = nil end
 function ns.PinTurnIn(entry, quiet)
     local turnIn = ns.TurnIn(entry)
     if not turnIn then
-        ns.Report(("the turn-in for %s is not known yet; accept that writ once to learn it."):format(entry.item))
+        ns.Report(("the turn-in for %s is not known yet; accept that writ once to learn it."):format(ns.LocalName(entry.item)))
         return nil, false
     end
     local pinned = false
@@ -1737,7 +1736,7 @@ function ns.PinTurnIn(entry, quiet)
         if ok and type(value) == "string" then link = " " .. value end
     end
     if not quiet or not pinned then
-        ns.Report(("%s turn-in: %s%s %.1f, %.1f%s%s"):format(entry.item, turnIn.npc and (turnIn.npc .. ", ") or "",
+        ns.Report(("%s turn-in: %s%s %.1f, %.1f%s%s"):format(ns.LocalName(entry.item), turnIn.npc and (turnIn.npc .. ", ") or "",
             ns.ZoneName(turnIn), turnIn.x * 100, turnIn.y * 100,
             pinned and " (pinned on your map)" or "", link))
     end
@@ -1949,6 +1948,10 @@ SlashCmdList.WRITSLEDGER = function(message)
         ns.ReportDifferences()
     elseif command == "lastbuy" then
         ns.ReportLastBuy()
+    elseif command:match("^locale") then
+        ns.LocaleCommand(strtrim(message):match("^%S+%s+(%S+)"))
+    elseif command == "lang" or command == "lang test" then
+        ns.LanguageCommand(command:match("^lang%s+(%a+)"))
     elseif command == "resetpos" then
         ns.SetWindowPosition(nil)
         ns.PlaceWindow()

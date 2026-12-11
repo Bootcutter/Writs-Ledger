@@ -79,7 +79,8 @@ local knownIDs, knownCount = {}, -1
 -- name if it is a writ.
 local function Consider(name, itemID)
     if type(name) ~= "string" or type(itemID) ~= "number" then return end
-    name = ns.CanonicalName(name) -- our spelling (the game's may differ in capitals)
+    ns.NoteID(itemID) -- one of ours: its name in this game language maps to ours
+    name = ns.CanonicalName(name) -- our spelling (the game's may differ in capitals or language)
     if name:sub(1, #PREFIX) == PREFIX then
         local item = name:sub(#PREFIX + 1)
         if not ns.writsByItem[item] then
@@ -161,8 +162,9 @@ local function ScanBags()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
                 local link = info.hyperlink
-                local name = ns.CanonicalName(NameFromLink(link))
                 local id = Plain(info.itemID) or IDFromLink(link)
+                ns.NoteID(id)
+                local name = ns.CanonicalName(NameFromLink(link))
                 if name and id then
                     Consider(name, id)
                     local count = Plain(info.stackCount)
@@ -264,8 +266,9 @@ local function ScanBank()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
                 local link = info.hyperlink
-                local name = ns.CanonicalName(NameFromLink(link))
                 local id = Plain(info.itemID) or IDFromLink(link)
+                ns.NoteID(id)
+                local name = ns.CanonicalName(NameFromLink(link))
                 if name and id then Consider(name, id) end
                 if Tracked(name) then
                     local count = Plain(info.stackCount)
@@ -324,8 +327,10 @@ if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.PlaceBid then
         if not ok or type(info) ~= "table" then return end
         local buyout = Plain(info.buyoutAmount)
         if type(buyout) == "number" and type(price) == "number" and price < buyout then return end -- a bid, not a buy
+        local keyID = info.itemKey and Plain(info.itemKey.itemID)
+        ns.NoteID(keyID)
         local name = NameFromLink(info.itemLink)
-        if not name and info.itemKey then name = ItemNameByID(info.itemKey.itemID) end
+        if not name and keyID then name = ItemNameByID(keyID) end
         if not Tracked(name) then return end
         pendingBid = {
             -- One item per auction (Forever's `quantity` here is not the
@@ -427,10 +432,20 @@ end
 
 -- Quest window: count ------------------------------------------------------------
 
+-- The writ a quest is for: by quest ID (any game language), else by its
+-- title ("Craftsman's Writ: <item>", English or a name the game gave us).
+local function WritForQuest(title, questID)
+    local entry = ns.EntryForQuest(questID)
+    if entry then return entry.item end
+    title = ns.CanonicalName(title)
+    if type(title) ~= "string" or title:sub(1, #PREFIX) ~= PREFIX then return nil end
+    return title:sub(#PREFIX + 1)
+end
+
 local function LearnFromQuestDetail()
-    local title = ns.CanonicalName(GetTitleText and Plain(GetTitleText()))
-    if type(title) ~= "string" or title:sub(1, #PREFIX) ~= PREFIX then return end
-    local item = title:sub(#PREFIX + 1)
+    local questID = GetQuestID and Plain(GetQuestID())
+    local item = WritForQuest(GetTitleText and Plain(GetTitleText()), questID)
+    if not item then return end
     ns.AddWrit(item)
     local text = GetQuestText and Plain(GetQuestText())
     -- "...the note is requesting 1 Red Mageweave Pants, along with..."
@@ -532,9 +547,9 @@ end
 local function LearnTurnIns()
     local active = {} -- writs in the quest log now (accepting a writ uses up the item)
     ForEachQuest(function(title, questID)
-        title = ns.CanonicalName(title)
-        if type(title) ~= "string" or title:sub(1, #PREFIX) ~= PREFIX or type(questID) ~= "number" then return end
-        local item = title:sub(#PREFIX + 1)
+        if type(questID) ~= "number" then return end
+        local item = WritForQuest(title, questID)
+        if not item then return end
         active[item] = true
         ns.AddWrit(item)
         local learned = ns.Learned(item, true)
@@ -630,10 +645,8 @@ local function OnQuestTurnedIn(questID)
     local entry = ns.EntryForQuest(questID)
     if not entry and type(questID) == "number" and C_QuestLog and C_QuestLog.GetTitleForQuestID then
         local ok, title = pcall(C_QuestLog.GetTitleForQuestID, questID)
-        title = ns.CanonicalName(ok and Plain(title))
-        if type(title) == "string" and title:sub(1, #PREFIX) == PREFIX then
-            entry = ns.writsByItem[title:sub(#PREFIX + 1)]
-        end
+        local item = WritForQuest(ok and Plain(title) or nil, nil)
+        entry = item and ns.writsByItem[item]
     end
     if not entry then return end
     ns.MarkTurnedIn(entry.item)
@@ -650,6 +663,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
     elseif event == "PLAYER_LOGIN" then
         ns.Report("loaded. Type /wledger to open the writ table.")
         ns.RegisterPriceUpdates()
+        ns.LoadLocalNames() -- non-English client: the game's names for our items
         ScanBags()
         QueueQuestLogScan(3)
         C_Timer.After(10, function()
@@ -694,7 +708,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         local pending = pendingCommodity
         pendingCommodity = nil
         if not pending or event == "COMMODITY_PURCHASE_FAILED" then return end
-        RecordPurchase(ItemNameByID(pending.itemID), pending.n, "commodity")
+        RecordPurchase(ns.KeyForID(pending.itemID) or ItemNameByID(pending.itemID), pending.n, "commodity")
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         ScanLegacyResults()
     elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
@@ -706,7 +720,16 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
     elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
         ConsiderID(arg1)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
-        if type(arg1) ~= "number" or not pendingIDs[arg1] then return end
+        if type(arg1) ~= "number" then return end
+        -- One of ours loaded: its name in this game language (redraw to show it).
+        if arg2 ~= false and not ns.EnglishClient() and ns.KeyForID(arg1) then
+            ns.NoteID(arg1)
+            changed = true
+        end
+        if not pendingIDs[arg1] then
+            Flush()
+            return
+        end
         pendingIDs[arg1] = nil
         -- Failed loads (no such item) are not requested again.
         if arg2 ~= false then ConsiderID(arg1) end

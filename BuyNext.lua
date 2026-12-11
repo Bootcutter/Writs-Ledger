@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L -- the addon's own text in the player's language (Locales/)
 
 -- "Buy next": one button on the shopping list that you click over and over.
 -- Each click does one step, and the label always says what the next click
@@ -140,7 +141,7 @@ local function Find()
     Timeout("no answer from the AH")
     Send(function()
         local ok = Call(AH and AH.SendBrowseQuery, {
-            searchString = name, sorts = COMMODITY_SORTS, filters = {}, itemClassFilters = {},
+            searchString = ns.LocalName(name), sorts = COMMODITY_SORTS, filters = {}, itemClassFilters = {},
         })
         if not ok then SetPhase("idle", "search failed") end
     end)
@@ -275,7 +276,7 @@ end
 local function Buy()
     if not target or not target.total then return SetPhase("idle") end
     if not CanAfford(target.total) then
-        ns.Report("not enough money for " .. target.name .. ".")
+        ns.Report("not enough money for " .. ns.LocalName(target.name) .. ".")
         return
     end
     if target.commodity then
@@ -290,7 +291,7 @@ local function Buy()
         local name = type(auction) == "table" and NameFromLink(auction.itemLink)
         if name ~= target.name or (type(auction) == "table" and not NoSuffix(auction.itemKey)) then
             ns.Report(("did not buy: that auction is %s, not %s."):format(
-                name and ("\"" .. name .. "\"") or "not readable", target.name))
+                name and ("\"" .. ns.LocalName(name) .. "\"") or "not readable", ns.LocalName(target.name)))
             return SetPhase("idle", "not the exact item")
         end
         local ok = Call(AH.PlaceBid, target.auctionID, target.total)
@@ -303,7 +304,7 @@ end
 local function Confirm()
     if not target or not target.total then return SetPhase("idle") end
     if not CanAfford(target.total) then
-        ns.Report("not enough money for " .. target.name .. ".")
+        ns.Report("not enough money for " .. ns.LocalName(target.name) .. ".")
         return SetPhase("idle")
     end
     local ok = Call(AH.ConfirmCommoditiesPurchase, target.itemID, target.quantity)
@@ -367,54 +368,54 @@ end
 -- label stays short so the price is never cut off; the full detail is here.
 local function InfoText()
     if not ns.ahOpen or not target then return "" end -- the button shows any note
-    local name = "|cffffffff" .. target.name .. Amount() .. "|r"
-    if phase == "browsing" or phase == "searching" then return name .. "\n" .. GREY .. "searching...|r" end
-    if phase == "none" then return name .. "\n" .. RED .. "not on the Auction House|r" end
+    local name = "|cffffffff" .. ns.LocalName(target.name) .. Amount() .. "|r"
+    if phase == "browsing" or phase == "searching" then return name .. "\n" .. GREY .. L["searching..."] .. "|r" end
+    if phase == "none" then return name .. "\n" .. RED .. L["not on the Auction House"] .. "|r" end
     if not target.total then return name end
     local usual = target.usual and target.quantity
-        and (GREY .. "  (usually " .. Money(target.usual * target.quantity) .. ")|r") or ""
+        and (GREY .. "  " .. L["(usually %s)"]:format(Money(target.usual * target.quantity)) .. "|r") or ""
     local price
     if phase == "ready" and target.commodity then
-        price = "about " .. Money(target.total) .. GREY .. ", exact price next|r"
+        price = L["about %s"]:format(Money(target.total)) .. GREY .. L[", exact price next"] .. "|r"
     elseif phase == "confirm" then
-        price = "exact price " .. Money(target.total)
+        price = L["exact price %s"]:format(Money(target.total))
     else
         price = Money(target.total)
     end
     if Expensive() then
         return name .. "\n" .. RED .. price:gsub("|r", "|r" .. RED) .. "|r" .. usual
-            .. "\n" .. RED .. "Expensive: over 1.5x the usual price|r"
+            .. "\n" .. RED .. L["Expensive: over 1.5x the usual price"] .. "|r"
     end
     return name .. "\n" .. "|cffffd100" .. price .. "|r" .. usual
 end
 
 local function Label()
-    if not ns.ahOpen then return GREY .. "Buy next (open the Auction House)|r", false end
-    if ns.AuctionatorScanning() then return GREY .. "Buy next (paused while Auctionator scans)|r", false end
-    if phase == "browsing" or phase == "searching" then return "Searching...", false end
-    if phase == "quoting" then return "Getting the exact price...", false end
-    if phase == "buying" then return "Buying...", false end
-    if phase == "none" then return RED .. "Not on AH|r - skip", true end
+    if not ns.ahOpen then return GREY .. L["Buy next (open the Auction House)"] .. "|r", false end
+    if ns.AuctionatorScanning() then return GREY .. L["Buy next (paused while Auctionator scans)"] .. "|r", false end
+    if phase == "browsing" or phase == "searching" then return L["Searching..."], false end
+    if phase == "quoting" then return L["Getting the exact price..."], false end
+    if phase == "buying" then return L["Buying..."], false end
+    if phase == "none" then return RED .. L["Not on AH"] .. "|r - " .. L["skip"], true end
     -- Just shown: greyed (no click yet) until the price has been seen.
     local reading = GetTime() - phaseAt < READ_TIME
     if phase == "ready" then
-        local text = "Buy - " .. Money(target.total)
+        local text = L["Buy - %s"]:format(Money(target.total))
         if reading then return text, false end
         return (Expensive() and RED .. text .. "|r" or text), true
     end
     if phase == "confirm" then
-        local text = "Confirm - " .. Money(target.total)
+        local text = L["Confirm - %s"]:format(Money(target.total))
         if reading then return text, false end
         return (Expensive() and RED .. text .. "|r" or text), true
     end
     local name, quantity = NextLine()
-    local note = message and (GREY .. " (" .. message .. ")|r") or ""
+    local note = message and (GREY .. " (" .. L[message] .. ")|r") or ""
     if name then
-        return ("Find: %s%s%s"):format(name, quantity > 1 and (" (" .. quantity .. ")") or "", note), true
+        return L["Find: %s"]:format(ns.LocalName(name)) .. ("%s%s"):format(quantity > 1 and (" (" .. quantity .. ")") or "", note), true
     end
     local skippedCount = SkippedCount()
-    if skippedCount > 0 then return ("Retry %d skipped"):format(skippedCount) .. note, true end
-    return GREY .. "All bought|r", false
+    if skippedCount > 0 then return L["Retry %d skipped"]:format(skippedCount) .. note, true end
+    return GREY .. L["All bought"] .. "|r", false
 end
 
 -- Skips the current item (or the next one, before Find): no purchase, and a
@@ -457,7 +458,7 @@ local skipButton
 function ns.CreateBuyNextButton(parent, fullWidth)
     -- Buy next, with a small Skip button right of it.
     local width = fullWidth - SKIP_WIDTH - 4
-    button = ns.CreateButton(parent, "Buy next", width, OnClick)
+    button = ns.CreateButton(parent, L["Buy next"], width, OnClick)
     button:SetHeight(22)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:SetMotionScriptsWhileDisabled(true)
@@ -467,17 +468,15 @@ function ns.CreateBuyNextButton(parent, fullWidth)
         text:SetWordWrap(false)
     end
     -- Below the button: above it, the tooltip would cover the shopping list.
-    ns.SetSimpleTooltip(button, "Buy next",
-        "Click again and again: Find, then Buy (stackable items: Buy, then Confirm). "
-        .. "Red: over 1.5x the usual price. Skip (or right-click): leave this item for now.", "ANCHOR_BOTTOM")
+    ns.SetSimpleTooltip(button, L["Buy next"],
+        L["Click again and again: Find, then Buy (stackable items: Buy, then Confirm). Red: over 1.5x the usual price. Skip (or right-click): leave this item for now."], "ANCHOR_BOTTOM")
 
-    skipButton = ns.CreateButton(parent, "Skip", SKIP_WIDTH, Skip)
+    skipButton = ns.CreateButton(parent, L["Skip"], SKIP_WIDTH, Skip)
     skipButton:SetHeight(22)
     skipButton:SetPoint("LEFT", button, "RIGHT", 4, 0)
     skipButton:SetMotionScriptsWhileDisabled(true)
-    ns.SetSimpleTooltip(skipButton, "Skip",
-        "Don't buy this one: moves on to the next missing item. Nothing is bought, and a price "
-        .. "already asked for is dropped. At the end, \"Retry N skipped\" tries the skipped ones again.",
+    ns.SetSimpleTooltip(skipButton, L["Skip"],
+        L["Don't buy this one: moves on to the next missing item. Nothing is bought, and a price already asked for is dropped. At the end, \"Retry N skipped\" tries the skipped ones again."],
         "ANCHOR_BOTTOM")
 
     info = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
