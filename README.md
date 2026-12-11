@@ -112,4 +112,6 @@ For this reason, Writs Ledger is licensed under the **GNU GPL v3.0**; see LICENS
 
 Turn-in points for 19 more writs come from [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings), Copyright (c) 2026 AllTheThings WoW Addon, MIT License (full notice in LICENSE.md).
 
+Thanks to **[Arkosh744](https://github.com/Arkosh744)** for [pull request #1](https://github.com/Bootcutter/Writs-Ledger/pull/1), tested on a Russian client. Its fixes for non-English clients, the shopping list and Buy next are part of version 0.9.0.
+
 Writs Ledger is not made by or affiliated with the Auctionator authors.
