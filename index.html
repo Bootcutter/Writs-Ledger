@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Writs Ledger: Craftsman's Writs addon for WoW Forever (turn-ins, prices, shopping list)</title>
-<meta name="description" content="Writs Ledger is a free World of Warcraft: Forever addon for Craftsman's Writs. Filter all 150 writs by turn-in zone, get map waypoints, compare Auctionator prices and buy what each writ needs from one shopping list.">
-<meta name="keywords" content="Craftsman's Writs, WoW Forever addon, Craftsman's Writ turn-in locations, writ addon, Auctionator writs, Craftsman's Writs reputation, WoW Forever professions">
+<title>Writs Ledger: Craftsman's Writs addon for WoW Forever (writs left, turn-ins, prices, shopping list)</title>
+<meta name="description" content="Writs Ledger is a free World of Warcraft: Forever addon for Craftsman's Writs. Track which of the 150 writs each character has left, filter them by turn-in zone, get map waypoints, compare Auctionator prices and buy what they need from one shopping list. In English, German, Russian and Traditional Chinese.">
+<meta name="keywords" content="Craftsman's Writs, WoW Forever addon, Craftsman's Writ turn-in locations, writ tracker, writs left, writ addon, Auctionator writs, Craftsman's Writs reputation, WoW Forever professions">
 <meta name="author" content="bootcut">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://bootcutter.github.io/Writs-Ledger/">
@@ -14,8 +14,8 @@
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Writs Ledger">
-<meta property="og:title" content="Writs Ledger: every Craftsman's Writ by zone, with prices and a shopping list">
-<meta property="og:description" content="Free WoW Forever addon: filter Craftsman's Writs by turn-in zone, waypoint the NPC, compare Auctionator prices and buy everything from one list.">
+<meta property="og:title" content="Writs Ledger: track the Craftsman's Writs you have left">
+<meta property="og:description" content="Free WoW Forever addon: see which Craftsman's Writs each character has left, filter them by turn-in zone, waypoint the NPC, compare Auctionator prices and buy everything from one list.">
 <meta property="og:url" content="https://bootcutter.github.io/Writs-Ledger/">
 <meta property="og:image" content="https://bootcutter.github.io/Writs-Ledger/social.png">
 <meta property="og:image:width" content="1200">
@@ -23,7 +23,7 @@
 <meta property="og:image:alt" content="Writs Ledger: Craftsman's Writs by zone, prices and shopping list for WoW Forever">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Writs Ledger: Craftsman's Writs addon for WoW Forever">
-<meta name="twitter:description" content="Filter writs by turn-in zone, waypoint the NPC, compare prices, buy from one list.">
+<meta name="twitter:description" content="Track the writs you have left, filter by turn-in zone, waypoint the NPC, compare prices, buy from one list.">
 <meta name="twitter:image" content="https://bootcutter.github.io/Writs-Ledger/social.png">
 
 <script type="application/ld+json">
@@ -36,7 +36,8 @@
       "applicationCategory": "GameApplication",
       "applicationSubCategory": "World of Warcraft addon",
       "operatingSystem": "Windows, macOS",
-      "description": "A World of Warcraft: Forever addon that lists all 150 Craftsman's Writs with turn-in zones and map waypoints, Auctionator prices, what you have in bags and bank, and a shopping list with a Buy next button.",
+      "description": "A World of Warcraft: Forever addon that tracks which of the 150 Craftsman's Writs each character has left, with turn-in zones and map waypoints, Auctionator prices, what you have in bags and bank, and a shopping list with a Buy next button. Works with the game in any language; its own text is in English, German, Russian and Traditional Chinese.",
+      "inLanguage": ["en", "de", "ru", "zh-TW"],
       "url": "https://bootcutter.github.io/Writs-Ledger/",
       "downloadUrl": "https://www.curseforge.com/wow/addons/writsledger",
       "softwareRequirements": "World of Warcraft: Forever, Auctionator",
@@ -52,7 +53,17 @@
         {
           "@type": "Question",
           "name": "What are Craftsman's Writs in WoW Forever?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Craftsman's Writs are profession quests in World of Warcraft: Forever. A writ asks for a crafted item; you turn the writ and the item in to a specific NPC for reputation. Journeyman writs give 75 reputation, Expert writs 125 and Artisan writs 200, before the Legacy perk Diplomat." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Craftsman's Writs are profession quests in World of Warcraft: Forever. A writ asks for a crafted item; you turn the writ and the item in to a specific NPC for reputation. Each writ can be turned in once per character. Journeyman writs give 175 reputation, Expert writs 225 and Artisan writs 300, before the Legacy perk Diplomat." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I see which Craftsman's Writs I have left?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Writs Ledger asks the game which writs your character has completed and lists only the ones left, with a count like 37 of 150 done. Writs turned in before you installed the addon are counted too, and every character has its own list." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Writs Ledger work in my language?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It works with the game in any language: item and zone names come from the game itself. The addon's own text is translated into German, Russian and Traditional Chinese, and new translations are welcome." }
         },
         {
           "@type": "Question",
@@ -235,9 +246,11 @@ footer .wrap { display: grid; gap: 10px; }
     </a>
     <nav aria-label="Main">
       <ul>
+        <li><a href="#left">Writs left</a></li>
         <li><a href="#zones">Zones</a></li>
         <li><a href="#shopping">Shopping list</a></li>
         <li><a href="#table">Prices</a></li>
+        <li><a href="#languages">Languages</a></li>
         <li><a href="#install">Install</a></li>
         <li><a href="#faq">FAQ</a></li>
       </ul>
@@ -252,13 +265,13 @@ footer .wrap { display: grid; gap: 10px; }
   <div class="wrap">
     <div class="intro">
       <span class="eyebrow">Free addon for WoW: Forever</span>
-      <h1>Every <span class="shine">Craftsman's Writ</span>, sorted by where you're going.</h1>
-      <p class="lede">Writs Ledger puts all 150 Craftsman's Writs in one table. Pick the zones on your route, waypoint each turn-in NPC in one click, see what every writ costs on the Auction House, and buy everything they need from a single shopping list.</p>
+      <h1>Track the <span class="shine">Craftsman's Writs</span> you have left.</h1>
+      <p class="lede">Each writ can be turned in once per character. Writs Ledger shows the ones this character still has to do, sorted by where you're going. Waypoint each turn-in NPC in one click, see what every writ costs on the Auction House, and buy everything they need from a single shopping list.</p>
       <div class="cta">
         <a class="btn btn-gold" href="https://www.curseforge.com/wow/addons/writsledger">Download on CurseForge</a>
         <a class="btn btn-ghost" href="https://github.com/Bootcutter/Writs-Ledger">View source on GitHub</a>
       </div>
-      <div class="meta"><span>150 writs</span><span>140 turn-ins built in</span><span>Works with Auctionator</span><span>Open source (GPL-3.0)</span></div>
+      <div class="meta"><span>150 writs, once per character</span><span>140 turn-ins built in</span><span>Works with Auctionator</span><span>Any game language</span><span>Open source (GPL-3.0)</span></div>
     </div>
     <figure class="shot">
       <a href="img/wl1.png"><img src="img/table.webp" width="1569" height="880" fetchpriority="high" alt="The Writs Ledger window in game: writs sorted by price with item icons, tier-coloured bars, turn-in zones and coordinates, and the shopping list beside it showing gold left to buy and reputation ready to turn in."></a>
@@ -275,6 +288,23 @@ footer .wrap { display: grid; gap: 10px; }
       <div class="card"><div class="ico" aria-hidden="true">&#x1F6D2;</div><h3>Shop in one place</h3><p>Tick writs onto a shopping list that sits beside the Auction House, ticks lines off as you buy and counts what's already in your bank.</p></div>
       <div class="card"><div class="ico" aria-hidden="true">&#x1FA99;</div><h3>Know the price</h3><p>Writ price, item price and both together for every writ, straight from Auctionator's data, so you pick the cheapest reputation first.</p></div>
     </div>
+  </div>
+</section>
+
+<!-- Writs left -->
+<section id="left">
+  <div class="wrap">
+    <div class="kicker">Writs left</div>
+    <h2>Track the writs you have left</h2>
+    <p class="section-lede">Open the table and it lists only the writs this character still has to do. The ones you've turned in are gone, and the bottom line shows how far you've come: <em>37 of 150 done</em>.</p>
+    <ul class="ticks">
+      <li><strong>Works from the first login.</strong> Writs Ledger asks the game which writs your character has completed, so writs you turned in before installing the addon are already counted. There's nothing to tick off by hand.</li>
+      <li><strong>Updates as you play.</strong> Turn in a writ and it drops off the table and your shopping list right away.</li>
+      <li><strong>Every alt has its own list.</strong> Log in on another character and you see that character's writs left and its own count.</li>
+      <li><strong>Never buy a writ twice.</strong> Hover a writ on the Auction House or in your bags: if this character has done it, the tooltip says <em>Done on this character</em>.</li>
+      <li><strong>See everything when you want to.</strong> Untick <em>Hide completed</em> to show done writs as well, dimmed, with a check in the Done column.</li>
+      <li><strong>Then plan the rest.</strong> Find the writs you can turn in along your route, and buy what they need in a few clicks.</li>
+    </ul>
   </div>
 </section>
 
@@ -330,9 +360,9 @@ footer .wrap { display: grid; gap: 10px; }
     <p class="section-lede">One sortable table for all 150 Craftsman's Writs. Each row shows the tier, profession, the item the writ asks for and how many, the turn-in, what you already have, and what the writ, the item and both together cost.</p>
 
     <div class="tier-cards">
-      <div class="tier tj"><b>75</b><span>reputation per <strong class="j">Journeyman</strong> writ</span></div>
-      <div class="tier te"><b>125</b><span>reputation per <strong class="e">Expert</strong> writ</span></div>
-      <div class="tier ta"><b>200</b><span>reputation per <strong class="a">Artisan</strong> writ</span></div>
+      <div class="tier tj"><b>175</b><span>reputation per <strong class="j">Journeyman</strong> writ</span></div>
+      <div class="tier te"><b>225</b><span>reputation per <strong class="e">Expert</strong> writ</span></div>
+      <div class="tier ta"><b>300</b><span>reputation per <strong class="a">Artisan</strong> writ</span></div>
     </div>
     <p class="dim" style="font-size:14px;margin-top:10px">Before the Legacy perk Diplomat, which adds up to 10%. Writ names in the table are coloured by tier, and the tier boxes double as the legend.</p>
 
@@ -348,12 +378,26 @@ footer .wrap { display: grid; gap: 10px; }
       <div class="card"><h3>Easy to scan</h3><p>Every writ has its item's icon, and a bar in its tier's colour runs down the left of the row. Don't want the bar? Turn it off under the cog.</p></div>
       <div class="card"><h3>Sort by any column</h3><p>Click a header to sort; the sorted column lights up with an arrow for the direction. Writs without a price always come last.</p></div>
       <div class="card"><h3>What you have</h3><p>Have columns show whether you carry the writ and how many of its items you have (2/5), bank included (B), so you never buy what you already own.</p></div>
-      <div class="card"><h3>Done today, out of the way</h3><p>A Done check right after the name dims the whole row of every writ this character turned in today. Tick "Hide done today" to clear them away until the reset.</p></div>
+      <div class="card"><h3>Done for good, out of the way</h3><p>"Hide completed" keeps every writ this character has turned in out of the table. Untick it and they come back dimmed, with a check in the Done column.</p></div>
       <div class="card"><h3>Choose your columns</h3><p>Click the cog to hide Profession, the Have columns or the full price breakdown. Short mode shows one Price per writ, and the window narrows to fit.</p></div>
       <div class="card"><h3>Opens where you left it</h3><p>Window position, size, columns and filters are saved for your whole account. <code>/wledger resetpos</code> brings the window back to the centre.</p></div>
       <div class="card"><h3>Full scan from the table</h3><p>Start Auctionator's full scan with one button and watch its progress. Buying pauses while it runs, so nothing cuts the scan short.</p></div>
       <div class="card"><h3>Writ tooltips everywhere</h3><p>Hover a writ in your bags, the Auction House or a chat link for its tier, reputation, turn-in, cost and how many you have, bank included.</p></div>
       <div class="card"><h3>Never sell a writ item</h3><p>Items your writs need are marked "Writ item" in their tooltip, with how many the writ wants. Random-enchant versions ("... of Agility") are left alone.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Languages -->
+<section id="languages">
+  <div class="wrap">
+    <div class="kicker">Languages</div>
+    <h2>In your language</h2>
+    <p class="section-lede">Writs Ledger works with the game in any language. Item and zone names come from the game itself, so they always match what you see in your bags and on the Auction House, and searches use them too.</p>
+    <div class="grid3">
+      <div class="card"><h3>Translated</h3><p>The addon's own text is in <strong>English</strong>, <strong>German</strong>, <strong>Russian</strong> and <strong>Traditional Chinese</strong>. The Russian and Chinese translations are first versions; corrections are welcome.</p></div>
+      <div class="card"><h3>Follows your game</h3><p>It picks your game language by itself. <code>/wledger locale</code> shows it in another one, and <code>/wledger lang</code> tells you how much is translated.</p></div>
+      <div class="card"><h3>Help translate</h3><p>The addon's <code>Locales</code> folder has <code>enUS.lua</code> with every text. Copy it as your language's file, for example <code>frFR.lua</code>, replace each <code>true</code> with the translation and send it in on <a href="https://github.com/Bootcutter/Writs-Ledger">GitHub</a>.</p></div>
     </div>
   </div>
 </section>
@@ -378,6 +422,8 @@ footer .wrap { display: grid; gap: 10px; }
         <tr><td><code>/wledger size 120</code></td><td>Sets the window and text size, 80&ndash;150%. Also in Options &gt; AddOns and with the A&minus; / A+ buttons.</td></tr>
         <tr><td><code>/wledger resetpos</code></td><td>Moves the window back to the centre of the screen.</td></tr>
         <tr><td><code>/wledger minimap</code></td><td>Shows or hides the minimap button.</td></tr>
+        <tr><td><code>/wledger lang</code></td><td>Shows your game language and how much of the addon's text is translated into it.</td></tr>
+        <tr><td><code>/wledger locale deDE</code></td><td>Shows the addon's text in another language after a <code>/reload</code>. <code>/wledger locale</code> lists the languages; <code>/wledger locale auto</code> goes back to your game language.</td></tr>
         <tr><td><code>/wledger report</code></td><td>Lists where your game showed something different from the built-in data. Please send it in.</td></tr>
         <tr><td><code>/wledger lastbuy</code></td><td>Shows the last Auction House purchase line, for bug reports.</td></tr>
         <tr><td>Zones button</td><td>Picks the turn-in zones to show, grouped by continent.</td></tr>
@@ -397,7 +443,9 @@ footer .wrap { display: grid; gap: 10px; }
   <div class="wrap">
     <div class="kicker">FAQ</div>
     <h2>Craftsman's Writs questions, answered</h2>
-    <details><summary>What are Craftsman's Writs in WoW Forever?</summary><p>Craftsman's Writs are profession quests in World of Warcraft: Forever. A writ asks for a crafted item; you turn the writ and the item in to a specific NPC for reputation. Journeyman writs give 75 reputation, Expert writs 125 and Artisan writs 200, before the Legacy perk Diplomat. Writs and the items they ask for can both be bought on the Auction House.</p></details>
+    <details><summary>What are Craftsman's Writs in WoW Forever?</summary><p>Craftsman's Writs are profession quests in World of Warcraft: Forever. A writ asks for a crafted item; you turn the writ and the item in to a specific NPC for reputation. Each writ can be turned in once per character. Journeyman writs give 175 reputation, Expert writs 225 and Artisan writs 300, before the Legacy perk Diplomat. Writs and the items they ask for can both be bought on the Auction House.</p></details>
+    <details><summary>How do I see which writs I have left?</summary><p>Open Writs Ledger: it asks the game which writs your character has completed and lists only the ones left, with a count like <em>37 of 150 done</em>. Writs turned in before you installed the addon are counted too, and every character has its own list.</p></details>
+    <details><summary>Does it work in my language?</summary><p>Yes. Writs Ledger works with the game in any language, because item and zone names come from the game itself. Its own text is translated into German, Russian and Traditional Chinese, and new translations are welcome: see <a href="#languages">Languages</a>.</p></details>
     <details><summary>Where do I turn in Craftsman's Writs?</summary><p>Each writ has its own turn-in NPC somewhere in Kalimdor or the Eastern Kingdoms, from Moonglade and Winterspring to Tanaris, the Hinterlands and Searing Gorge. Writs Ledger has the zone and coordinates for 140 of the 150 writs built in, learns the rest when you accept them, and sets a map waypoint on the turn-in with one click.</p></details>
     <details><summary>Which writ is the cheapest reputation?</summary><p>Sort the table by the <em>Writ + item</em> price: it adds the writ's price to the cost of all the items it asks for. Compare that with the tier's reputation, and filter to the zones on your route so you only buy writs you'll actually hand in.</p></details>
     <details><summary>Does Writs Ledger need Auctionator?</summary><p>Yes. Writs Ledger reads prices from Auctionator's saved scan data and uses Auctionator's Shopping tab for searches, so Auctionator must be installed and enabled.</p></details>
@@ -427,6 +475,7 @@ footer .wrap { display: grid; gap: 10px; }
   <div class="wrap">
     <div><strong style="color:var(--text)">Writs Ledger</strong> by bootcut. Free and open source under the <a href="https://github.com/Bootcutter/Writs-Ledger/blob/main/LICENSE.md">GNU GPL v3.0</a>.</div>
     <div>Built-in writ list and turn-in points adapted from <a href="https://github.com/emsw0rth/craftmanshelper">Craftman's Helper</a> by emsw0rth (GPL-3.0), which builds on <a href="https://github.com/Questie/Questie">QuestieDB</a> and Wowhead's Craftsman's Writs guide. More turn-ins from <a href="https://github.com/ATTWoWAddon/AllTheThings">AllTheThings</a> (MIT); all points checked against both.</div>
+    <div>Thanks to <a href="https://github.com/Arkosh744">Arkosh744</a> for fixes for non-English clients, tested on a Russian client.</div>
     <div>Not made by or affiliated with Blizzard Entertainment or the Auctionator authors. World of Warcraft is a trademark of Blizzard Entertainment, Inc.</div>
   </div>
 </footer>
